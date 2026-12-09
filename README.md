@@ -8,6 +8,8 @@ DrawerLand is a different take on macOS and Finder. I built it to make working w
 
 Open apps wait behind the DrawerLand desktop. Need an app? Click its icon in the right-hand sidebar or the macOS Dock to bring it forward. Want to get back to your files? Click an empty spot on the desktop. Your apps drop behind it, and only your open file manager windows, or *listers*, stay in view. Right where you left them. One click instead of tidying up windows.
 
+![DrawerLand desktop with four open file manager windows](screenshots/01-listers.jpg)
+
 DrawerLand is at its best on a high-resolution monitor, where there's room for several windows and some empty desktop space. If you usually work in windows, you'll notice the difference right away. If you always run every app in full screen, DrawerLand probably isn't for you.
 
 The file manager is fast where the waiting usually starts: large folders and network shares. It shows filenames first so you can get to work, then fills in dates and sizes in the background. When you revisit a folder, the cached list appears right away while DrawerLand checks for changes and updates it in the background.
@@ -19,6 +21,16 @@ Bring up just the windows you need for the task at hand, then click the desktop 
 It's the Amiga and Directory Opus way of working, brought to the Mac: **files at hand, apps one click away.** It's also the result of 30 years of using computers and working across operating systems. I kept the bits that were fastest, easiest, and most useful in everyday work.
 
 A detailed guide to the features will be available in a separate file.
+
+## Screenshots / Zrzuty ekranu
+
+These screenshots are from an earlier build, when the app was still called Workbench. Local names and account details are masked. / Zrzuty pochodzą z wcześniejszej wersji, jeszcze pod nazwą Workbench. Lokalne nazwy i dane kont są zasłonięte.
+
+| One app over the desktop / Jedna aplikacja nad pulpitem | Several apps over the desktop / Kilka aplikacji nad pulpitem |
+| --- | --- |
+| ![System Settings open above the desktop and four listers](screenshots/02-one-app.jpg) | ![Browser and other app windows layered over the DrawerLand desktop](screenshots/03-apps-browser.jpg) |
+
+![Several open apps above the desktop, with the news reader in front](screenshots/04-apps-reader.jpg)
 
 ## Polski
 
