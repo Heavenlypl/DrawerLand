@@ -1,0 +1,104 @@
+# DrawerLand: instrukcja obsługi 1.0.2
+
+**To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
+
+**Na początek: nakarm swojego ulubionego agenta AI tą instrukcją.** Daj mu ten plik, podaj wersję programu i napisz, co chcesz zrobić. Łatwiej będzie mu wyjaśnić konkretną czynność, zamiast zgadywać na podstawie tego, jak działa Finder.
+
+> **Ważne: otwieraj DrawerLand w zwykłym oknie, nie na pełnym ekranie macOS.** Możesz powiększyć okno, żeby zajmowało niemal cały ekran. Systemowy tryb pełnoekranowy przenosi jednak DrawerLand na osobne biurko (Space). Wtedy kliknięcie w jego pulpit nie przykryje okien otwartych na Twoim zwykłym biurku. Jeśli chcesz wrócić do tej funkcji, wyjdź z pełnego ekranu.
+
+## O co chodzi
+
+DrawerLand jest przede wszystkim eksploratorem plików. Nie jest jednak dwupanelowcem w rodzaju Midnight Commandera. Zamiast dwóch z góry narzuconych paneli otwierasz tyle niezależnych okien, ile potrzebujesz. Te okna nazywamy **listerami**. Możesz mieć po lewej folder wejściowy, pośrodku folder roboczy, a po prawej dwa katalogi docelowe i jednym poleceniem skopiować pliki do obu. Albo otworzyć tylko jeden lister i na tym skończyć.
+
+Druga część pomysłu to sam pulpit. **Pulpit DrawerLand zasłania Finder.** Klikasz wolne miejsce pulpitu DrawerLand i otwarte aplikacje trafiają pod niego. Nadal działają; nie są zamykane ani minimalizowane. Na wierzchu masz swoje listery, dokładnie tam, gdzie je zostawiłeś. Gdy potrzebujesz programu, przywołujesz go z prawego paska, z lewego panelu albo z systemowego Docka. Możesz przywołać kilka programów i rozłożyć ich okna obok listerów. Jedno kliknięcie w wolny kawałek pulpitu znów odsłania pliki.
+
+Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracujesz w zwykłych oknach i masz trochę wolnego miejsca na pulpicie. Jeżeli każdą aplikację trzymasz na osobnym pełnym ekranie macOS, ten sposób pracy prawdopodobnie nie będzie dla Ciebie. DrawerLand nie przenosi okien między biurkami macOS i nie trzeba usuwać ani wyłączać Findera.
+
+**Priorytet to szybkość i wygoda.** Nie ma tu celowo efektownych przejść, animowanego sprzątania okien ani ozdobników, na które trzeba czekać. Mają być duże, łatwe do trafienia przyciski i mało kliknięć. W dużym katalogu lepiej od razu dostać listę nazw, a rozmiary uzupełnić później, niż patrzeć na animację wczytywania.
+
+### Której wersji dotyczy instrukcja?
+
+Instrukcja opisuje **DrawerLand 1.0.2**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
+
+## 1. Lewy panel: stałe miejsce na programy i foldery
+
+Lewy panel jest Twoją półką ze skrótami. Zamknięcie lub uruchomienie programu samo nie przestawia przycisków. Górna sekcja **Programy** (*Apps*) służy do uruchamiania i przywoływania aplikacji. Niżej są **Szuflady** (*Drawers*), czyli skróty do folderów. Lista zamontowanych udziałów jest osobna i aktualizuje się po podłączeniu lub odłączeniu dysku sieciowego. Niezależnie od niej możesz przypisać szufladę do konkretnego folderu na dysku zewnętrznym albo na udziale sieciowym, także do podfolderu. Skrót zostaje na swoim miejscu. Żeby otworzyć folder, podłącz najpierw dysk lub udział.
+
+### Przypnij program
+
+1. Uruchom program w zwykły sposób, np. z Docka lub folderu Aplikacje.
+2. Na prawym pasku kliknij jego ikonę prawym przyciskiem myszy. Na gładziku użyj kliknięcia dwoma palcami.
+3. Wybierz **Przypnij po lewej** (*Pin to Left Sidebar*).
+4. Skrót pojawi się w sekcji Programy i zostanie po ponownym otwarciu DrawerLand. Lewy klik uruchamia program lub przywołuje jego okno.
+
+Przypinasz całą aplikację, nie konkretny dokument ani kartę w przeglądarce. Jeżeli strona jest już osobną aplikacją Safari, można ją przypiąć tak jak inne programy. Aby usunąć skrót, kliknij go prawym przyciskiem i wybierz **Odepnij skrót**. Nie odinstalowuje to programu.
+
+Aby zmienić kolejność, chwyć przypięty skrót na lewym panelu i przeciągnij go w górę lub w dół wśród pozostałych przypiętych programów. Upuść go w nowym miejscu. Kolejność zostanie zapamiętana. Nie zmieniasz w ten sposób alfabetycznej listy uruchomionych aplikacji po prawej.
+
+### Przypisz lub zmień szufladę
+
+1. Kliknij pustą szufladę albo kliknij prawym przyciskiem szufladę już przypisaną.
+2. Wskaż folder i zatwierdź **Przypisz folder**. Przy przypisywaniu na nowo program podpowie jej dotychczasową lokalizację.
+3. Kliknij szufladę lewym przyciskiem, aby otworzyć folder w nowym listerze. Kolejne kliknięcie może otworzyć następny lister tego samego folderu.
+
+W **Ustawieniach** (`⌘,`) możesz określić liczbę widocznych szuflad (od 0 do 64). Zmniejszenie liczby chowa dalsze szuflady, ale nie kasuje ich przypisań. **Zamknij wszystkie** zamyka listery, nie programy. Jeżeli lister wykonuje operację na plikach, nie zostanie przez to zamknięty.
+
+## 2. Prawy panel: to, co jest właśnie uruchomione
+
+Prawy pasek to lista **uruchomionych aplikacji**, nie katalog wszystkich programów z Maca. Sortuje się alfabetycznie i aktualizuje po uruchomieniu lub zamknięciu programu. Kliknij ikonę, żeby wyciągnąć program na wierzch. Kliknij pusty pulpit, żeby wrócić do listerów. Nie musisz zamykać żadnego okna.
+
+Pod prawym kliknięciem są trzy praktyczne czynności:
+
+- **Przypnij po lewej**: dodaj stały skrót, jeśli chcesz wracać do programu także po jego zamknięciu.
+- **Zamknij program**: poproś aplikację o normalne zakończenie. Może jeszcze zapytać o zapis.
+- **Wymuś zamknięcie**: na wypadek zawieszenia. Potwierdzasz osobno, bo niezapisana praca może przepaść.
+
+**Osobny pasek aplikacji** w menu **Widok** oddokowuje prawy pasek, dzięki czemu pozostaje on dostępny nad przywołanymi oknami. Gdy pasek jest zadokowany, wywołanie niektórych aplikacji może schować wcześniej przywołane okna pod pulpit DrawerLand. Jeśli chcesz mieć kilka okien na wierzchu na tym samym biurku, włącz osobny pasek i przywołuj programy po kolei z niego. Poprzednie okna nie będą odsyłane pod pulpit. Systemowy Dock nadal działa niezależnie.
+
+Obok prawego paska wyświetlane są informacje o systemie, m.in. obciążenie CPU, dostępna pamięć i miejsce na dyskach. Temperatura CPU lub SoC pojawia się, jeśli Mac udostępnia taki odczyt; inaczej program podaje stan cieplny.
+
+## 3. Listery: praca z plikami
+
+### Otwieranie, układ i nawigacja
+
+- **Dwuklik w wolne miejsce pulpitu** otwiera domyślny lister w pobliżu kursora. Możesz też użyć `⌘N` albo kliknąć szufladę.
+- **Przeciągnij belkę** listera, aby go przesunąć. Przy zbliżeniu do innego listera krawędzie lekko się przyciągają. Rozmiar zmienisz, chwytając krawędź lub róg. Dwuklik w belkę wypełnia dostępny obszar; kolejny przywraca poprzedni rozmiar.
+- Kliknij nagłówek **Nazwa**, **Data modyfikacji** albo **Rozmiar**, aby sortować. Kliknij ponownie, aby odwrócić kolejność. Kolumny dopasowują się do szerokości listera. Data i rozmiar nie znikają, gdy nazwa jest długa. Pełną nazwę zobaczysz po najechaniu.
+- **Wstecz** wraca do poprzedniego folderu i przywraca zapamiętane przewinięcie oraz zaznaczenie, o ile pozycje są nadal dostępne. Jeśli lista jest w pamięci, zobaczysz ją od razu; odświeżenie w tle nie powinno zrzucać widoku na początek. Każdy lister pamięta własne miejsce. **Wyżej** otwiera folder nadrzędny. Działa też przycisk Wstecz na myszy.
+- **Podczas przeciągania** najedź plikiem lub folderem na **Wstecz** albo **Wyżej**, bez puszczania przycisku myszy. Lister od razu wykona jeden krok, bez oczekiwania na upuszczenie. Aby wykonać kolejny krok tym samym przyciskiem, zjedź z niego kursorem i najedź ponownie. Sam najazd niczego nie kopiuje ani nie przenosi.
+- Wklej ścieżkę do pola nad listą i naciśnij Return. `⌘L` przenosi kursor do tego pola. `⌥⌘C` kopiuje ścieżkę zaznaczonej pozycji lub bieżącego folderu, a `⌘C` kopiuje same pliki do schowka.
+- Aby zapamiętać rozmiar i folder domyślnego listera, ustaw wybrane okno, uaktywnij je i wybierz **Widok → Zapisz jako domyślny lister**. W **Ustawieniach** można też ręcznie wskazać folder i rozmiar oraz zaznaczyć **Otwórz listery przy starcie**, żeby przywracać poprzedni układ.
+
+### Znajdowanie, podgląd i informacje
+
+Zacznij pisać, kiedy aktywna jest lista plików. Program zaznaczy pasujące nazwy, także gdy szukany fragment jest w środku, np. „Tomasz” w „Zamówienie Tomasz.pdf”. Pierwsze trafienie jest aktywne, pozostałe są zaznaczone innym kolorem. **Tab** przechodzi do następnego trafienia, **Shift+Tab** do poprzedniego, a **Esc** kończy szukanie. To wyszukiwanie na aktualnej liście, nie w całym dysku ani w treści dokumentów.
+
+Zaznacz plik i naciśnij **spację**, aby zobaczyć podgląd Quick Look. Przy otwartym podglądzie strzałki góra i dół zmieniają plik. Prawy klik na liście otwiera menu z poleceniami **Otwórz**, **Otwórz z…**, **Kopiuj**, **Wytnij**, **Wklej**, **Usuń** i **Właściwości**. Pasek u dołu pokazuje liczbę katalogów i plików. Po zaznaczeniu pokazuje, ile czego wybrano i jaki jest rozmiar zaznaczenia, gdy dane są już policzone.
+
+### Kopiowanie i przenoszenie
+
+**Jak w innych aplikacjach:** `⌘C` kopiuje zaznaczone pliki do schowka, `⌘X` oznacza je do przeniesienia, a `⌘V` wkleja je w wybranym listerze. Możesz też przeciągać pliki między listerami lub na aplikację, która przyjmuje takie pliki.
+
+**Z jednego okna do kilku:** otwórz folder źródłowy i foldery docelowe. Kliknij napis **ŹRÓDŁO** na tych listerach, które mają stać się **CELEM**. Potem zaznacz pliki w listerze źródłowym i kliknij **Kopiuj**. Po jednym poleceniu pliki trafią do wszystkich oznaczonych celów. **Przenieś** wymaga jednego celu. Jeśli nie oznaczysz celu, pod kursorem pojawi się komunikat **Nie wybrano celu** z podpowiedzią, żeby kliknąć **ŹRÓDŁO** w listerze docelowym i zmienić je na **CEL**. Program nie otwiera okna wyboru folderu i nie zaczyna operacji. Na innym woluminie, jeśli operacja przeniesienia jest niedostępna, użyj kopiowania i sprawdź wynik przed usunięciem źródła.
+
+Pasek postępu pozwala wstrzymać i wznowić kopiowanie albo anulować operację. Nadal możesz pracować w innych listerach. Nie oznacza to, że kilka transferów musi zapisywać dane na dysku równocześnie. Przy konflikcie nazw program pyta: **Nadpisz**, **Pomiń plik** albo **Pomiń identyczne**, jeśli wykrył identyczny plik, lub **Anuluj**. Anulowanie nie cofa plików, które zdążyły się już skopiować.
+
+Lewy klik na przycisku usuwania przenosi zaznaczenie do Kosza. Prawy klik otwiera osobne potwierdzenie trwałego usunięcia. Na udziale, który nie pozwala użyć Kosza, aplikacja nie powinna bez pytania przejść na usuwanie trwałe.
+
+### Duże foldery, dyski i sieć
+
+Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszystkich szczegółów. Powrót do zapamiętanego folderu korzysta z ostatniej listy, a program sprawdza zmiany w tle. Rozmiary katalogów mogą pojawić się później. Ostatnia znana lista nie jest gwarancją, że odłączony udział nadal jest dostępny. Gdy potrzebujesz sprawdzić zmiany od razu, wybierz **Odśwież** lub `⌘R`.
+
+**Połącz z serwerem** (`⌘K`) korzysta z macOS. Możesz też zrobić to w Finderze i wrócić do DrawerLand. Po zamontowaniu udziału, np. SMB, zobaczysz go w sekcji **Udziały sieciowe** oraz w skrótach do napędów w listerze. Jeśli skrót `⌘K` nie otwiera okna z DrawerLand, zrób to w Finderze albo zezwól aplikacji na tę czynność w **Ustawienia systemowe → Prywatność i ochrona → Dostępność**.
+
+**A co z FTP?** DrawerLand nie ma na razie własnego klienta FTP ani SFTP. Jeśli macOS lub zewnętrzne narzędzie zamontuje serwer jako wolumin, lister może korzystać z jego zamontowanej ścieżki. Na liście udziałów pojawi się, jeśli system zgłosi go jako wolumin sieciowy. Samo otwarcie serwera w kliencie FTP nie tworzy takiego udziału. [Apple opisuje dostęp FTP tylko do odczytu](https://support.apple.com/guide/mac-help/servers-shared-computers-connect-mac-mchlp3015/mac), więc nie zakładaj, że da się w ten sposób wysyłać pliki. To ograniczenie, nie instrukcja konfiguracji FTP dla konkretnego serwera.
+
+## Ustawienia języka i własne tłumaczenia
+
+W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikację ponownie. Aby dodać tłumaczenie:
+
+1. Kliknij **Eksportuj angielski szablon** i zapisz plik JSON.
+2. Przetłumacz wartości wewnątrz sekcji `strings`. Możesz dać plik agentowi AI z poleceniem: „Przetłumacz tylko teksty. Zachowaj klucze, układ JSON, wersję schematu i znaczniki takie jak `%@`, `%lu` czy `%%`”.
+3. Wybierz **Importuj tłumaczenie**, wskaż plik i wpisz nazwę języka.
+4. Kliknij **Zapisz** i otwórz aplikację ponownie. Brakujące teksty pozostaną po angielsku. Przy błędnym pliku importer wskaże problem, a obecny język zostanie bez zmian. Systemowe okna macOS mogą nadal używać języka ustawionego w systemie.
+

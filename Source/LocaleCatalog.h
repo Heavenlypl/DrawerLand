@@ -4,6 +4,8 @@
 static NSDictionary *DLEnglish(void) {
     static NSDictionary *catalog; static dispatch_once_t once;
     dispatch_once(&once,^{ catalog=@{
+        @"ui.no_target_cursor_hint": @"No target selected. Click SOURCE in the destination lister to change it to TARGET.",
+        @"ui.pin_reorder_tooltip": @"Left click: Open · Drag: Rearrange · Right click: Unpin",
         @"locale.add": @"Add Language",
         @"locale.duplicate_name": @"That language name is already in use. Choose another.",
         @"locale.empty": @"The file doesn't contain any usable translations.",
@@ -244,6 +246,8 @@ static NSDictionary *DLEnglish(void) {
 static NSDictionary *DLPolish(void) {
     static NSDictionary *catalog; static dispatch_once_t once;
     dispatch_once(&once,^{ catalog=@{
+        @"ui.no_target_cursor_hint": @"Nie wybrano celu. Kliknij ŹRÓDŁO w listerze docelowym, żeby zmienić je na CEL.",
+        @"ui.pin_reorder_tooltip": @"Lewy klik: otwórz · Przeciągnij: zmień kolejność · Prawy klik: odepnij",
         @"locale.add": @"Dodaj język",
         @"locale.duplicate_name": @"Ta nazwa języka jest już zajęta. Wybierz inną.",
         @"locale.empty": @"Plik nie zawiera żadnych tłumaczeń do wczytania.",

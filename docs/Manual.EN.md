@@ -1,0 +1,103 @@
+# DrawerLand: User Guide 1.0.2
+
+**This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
+
+**A tip before you start: give this guide to your favourite AI assistant.** Include your app version and say what you want to do. The guide will help it walk you through the right steps instead of guessing from the way Finder works.
+
+> **Important: run DrawerLand in a normal window, not in macOS full-screen mode.** You can enlarge the window to fill nearly the whole screen. In full-screen mode, macOS puts DrawerLand in a separate Space. Clicking its desktop then won't cover windows on your usual desktop. Exit full-screen mode to get that behaviour back.
+
+## What DrawerLand does
+
+DrawerLand is first and foremost a file manager. Unlike a two-pane tool such as Midnight Commander, it lets you open as many independent file windows as you need. We call these windows **listers**. You could put an incoming folder on the left, a working folder in the middle, and two destination folders on the right, then copy files to both destinations with one command. Or you could open a single lister and leave it at that.
+
+The other part is the desktop. **The DrawerLand desktop covers Finder.** Click an empty part of the DrawerLand desktop and open apps go behind it. The apps keep running; they aren't closed or minimised. You see your listers right where you left them. When you need an app, bring it forward from the right sidebar, the left sidebar, or the macOS Dock. You can bring several apps forward and arrange their windows alongside your listers. One click on an empty part of the desktop reveals your files again.
+
+This works best on a high-resolution display if you use normal windows and leave a bit of desktop space clear. If every app lives in its own full-screen Space, this way of working probably isn't for you. DrawerLand doesn't move windows between macOS Spaces, and there's no need to uninstall or disable Finder.
+
+**Speed and ease of use come first.** We've left out fancy transitions, animated window rearrangements, and anything ornamental that makes you wait. The idea is to give you large click targets and fewer clicks. In a big folder, it's better to show the filenames straight away and fill in the sizes later than to make you wait on a loading animation.
+
+### Which version does this guide cover?
+
+This guide covers **DrawerLand 1.0.2**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
+
+## 1. Left sidebar: a fixed place for apps and folders
+
+The left sidebar is your shelf of shortcuts. Opening or closing apps doesn't rearrange the buttons. The **Apps** section at the top launches apps or brings them forward. Below it are **Drawers**, which are shortcuts to folders. The separate list of mounted shares updates as you connect or disconnect network drives. You can also assign a drawer to a particular folder or subfolder on an external drive or a network share. The shortcut stays in place. To open it, connect the drive or share first.
+
+### Pin an app
+
+1. Open the app as usual, for example from the Dock or the Applications folder.
+2. Right-click its icon in the right sidebar. On a trackpad, use a two-finger click if that's how you've set up secondary click.
+3. Choose **Pin to Left Sidebar** (*Przypnij po lewej*).
+4. The shortcut appears in **Apps** and stays there when you reopen DrawerLand. Left-click it to launch the app or bring its window forward.
+
+You pin the app itself, not a document or a browser tab. If you've already saved a website as a separate Safari web app, you can pin it like any other app. To remove a shortcut, right-click it and choose **Unpin Shortcut**. This doesn't uninstall the app.
+
+To reorder your pinned shortcuts, grab one in the left sidebar and drag it up or down among the other pinned apps. Drop it in the new position. DrawerLand remembers the order. The alphabetical list of running apps on the right stays as it was.
+
+### Assign or change a drawer
+
+1. Click an empty drawer, or right-click one that's already assigned.
+2. Select a folder and click **Assign Folder**. If the drawer already pointed to a folder, the picker starts from its previous location.
+3. Left-click the drawer to open the folder in a new lister. Click it again to open another lister for the same folder.
+
+In **Settings** (`⌘,`), you can set the number of visible drawers from 0 to 64. Reducing the number hides the extra drawers without clearing their folder assignments. **Close All Listers** closes listers, not apps. It leaves any lister that's carrying out a file operation open.
+
+## 2. Right sidebar: what's running right now
+
+The right sidebar shows **running apps**, not every app installed on your Mac. It's sorted alphabetically and refreshes when an app starts or quits. Click an icon to bring its app forward. Click an empty part of the desktop to return to your listers. You don't have to close any windows.
+
+Right-click a running app for three handy commands:
+
+- **Pin to Left Sidebar**: keep a shortcut even after the app quits.
+- **Quit App**: ask the app to quit normally. It may still ask you to save your work.
+- **Force Quit…**: use this if the app stops responding. You'll be asked to confirm because unsaved changes can be lost.
+
+**View → Floating App Bar** undocks the right sidebar so you can still reach it above the windows you bring forward. When the bar is docked, bringing some apps forward can send previously raised windows behind the DrawerLand desktop. If you want several windows in front on the same desktop, turn on the floating bar and bring those apps forward from it, one by one. Windows you've already raised stay in front. You can still use the macOS Dock independently.
+
+Next to the right sidebar you'll find system information such as CPU load, available memory, and free disk space. CPU or SoC temperature appears if your Mac provides a reading. Otherwise DrawerLand shows the thermal state.
+
+## 3. Listers: working with files
+
+### Opening, arranging, and navigating listers
+
+- **Double-click an empty part of the desktop** to open the default lister near the pointer. You can also press `⌘N` or click a drawer.
+- **Drag the title bar** to move a lister. When you bring it close to another lister, the edges gently snap together. Drag an edge or corner to resize it. Double-click the title bar to fill the available space; double-click again to restore the previous size.
+- Click **Name**, **Date Modified**, or **Size** to sort. Click again to reverse the sort order. Columns fit the lister's width. Date and size stay visible when a name is long. Hover over the name to read it in full.
+- **Back** returns to the previous folder and restores the remembered scroll position and selection if those items are still available. If the listing is cached, it appears immediately; a background refresh shouldn't jump to the top. Each lister remembers its own place. **Up** opens the parent folder. A mouse Back button also works.
+- **While dragging a file or folder**, hover over **Back** or **Up** without releasing the mouse button. The lister navigates immediately, one step at a time, before you drop anything. To take another step with that same button, move the pointer off it and back on. Hovering alone doesn't copy or move files.
+- Paste a path into the field above the list and press Return. `⌘L` focuses that field. `⌥⌘C` copies the path of the selected item or the current folder. `⌘C` copies the files themselves to the clipboard.
+- To remember a default lister's size and folder, arrange the lister, make it active, and choose **View → Save as Default Lister**. You can also set the folder and size manually in **Settings**, and turn on **Reopen Listers on Launch** to restore your previous layout.
+
+### Finding, previewing, and inspecting files
+
+Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “Thomas” in “Order for Thomas.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
+
+Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
+
+### Copying and moving
+
+**The usual shortcuts:** `⌘C` copies selected files to the clipboard, `⌘X` marks them for moving, and `⌘V` pastes them into the selected lister. You can also drag files between listers, or onto an app that accepts them.
+
+**From one lister to several:** open the source folder and your destination folders. Click **SOURCE** (*ŹRÓDŁO*) in the listers you want to turn into a **TARGET** (*CEL*). Then select the files in the source lister and click **Copy** there. One command copies the files to every marked target. **Move** requires exactly one target. If you haven't marked a target, a message appears near the pointer. It tells you to click **SOURCE** in the destination lister to change it to **TARGET**. DrawerLand doesn't open a folder picker or start the operation. If moving to a different volume isn't available, copy instead and check the result before deleting the original.
+
+Use the progress bar controls to pause, resume, or cancel a copy. You can keep working in other listers while a transfer runs. That doesn't mean several transfers must write to the disk at the same time. If a name conflicts, you can choose **Replace**, **Skip File** or **Skip Identical** when DrawerLand detects an identical file, or **Cancel**. Cancelling doesn't undo any files that have already finished copying.
+
+Left-click the Delete button to move the selection to Trash. Right-click it to get a separate confirmation for permanent deletion. On a share that doesn't support Trash, DrawerLand shouldn't fall back to permanent deletion without asking.
+
+### Large folders, drives, and network shares
+
+When you open a large folder, DrawerLand can show the filenames before it has gathered all the details. Returning to a known folder uses the last available listing while DrawerLand checks for changes in the background. Folder sizes can take a little longer to appear. A cached listing doesn't mean a disconnected share is still available. To check for changes right away, choose **Refresh** or press `⌘R`.
+
+**Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
+
+**What about FTP?** DrawerLand doesn't have a built-in FTP or SFTP client yet. If macOS or a separate tool mounts the server as a volume, a lister can use that mounted path. It appears in the shares list if macOS reports it as a network volume. Opening a server in an FTP client doesn't mount a share by itself. [Apple describes read-only FTP access](https://support.apple.com/guide/mac-help/servers-shared-computers-connect-mac-mchlp3015/mac), so don't assume you can upload files that way. This is a limitation, not a guide to setting up a particular FTP server.
+
+## Language settings and custom translations
+
+In **Settings**, select **English** or **Polski**, save, and reopen the app. To add a translation:
+
+1. Click **Export English Template…** and save the JSON file.
+2. Translate the values under `strings`. If you ask an AI assistant to do it, try: “Translate only the text values. Keep the keys, JSON structure, schema version, and placeholders such as `%@`, `%lu`, and `%%` unchanged.”
+3. Choose **Import Translation…**, select the file, and enter a name for the language.
+4. Click **Save** and reopen the app. Missing strings stay in English. If the file contains an error, the importer explains the problem and leaves your current language in place. macOS dialogs may still use the system language.

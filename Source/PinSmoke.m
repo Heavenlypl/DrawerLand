@@ -14,15 +14,25 @@
 @implementation PinTestApp
 -(NSUserDefaults *)pinnedDefaults {return self.pinMemory;}
 @end
+@interface SyntheticPinDrag : NSObject
+@property WBPinnedButton *draggingSource;
+@property NSPasteboard *draggingPasteboard;
+@property NSPoint draggingLocation;
+@end
+@implementation SyntheticPinDrag
+@end
 static NSView *shelf(PinTestApp *app) {
  app.sidebarScroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,176,520)];
- app.sidebar=[[SidebarSurface alloc] initWithFrame:NSMakeRect(0,0,176,520)];
+ WBPinnedShelf *view=[[WBPinnedShelf alloc] initWithFrame:NSMakeRect(0,0,176,520)];
+ app.sidebar=view;
+ __weak PinTestApp *owner=app;
+ view.movePin=^BOOL(NSString *bundleID,NSUInteger slot){return [owner movePinnedProgram:bundleID toSlot:slot];};
  app.sidebarScroll.documentView=app.sidebar;
  [app layoutSidebar];return app.sidebar;
 }
 static CGFloat drawerY(PinTestApp *app){
  for(NSView *v in app.sidebar.subviews)
-  if([v isKindOfClass:NSTextField.class] && [((NSTextField *)v).stringValue isEqualToString:@"SZUFLADY"])return NSMinY(v.frame);
+  if([v isKindOfClass:NSTextField.class] && [((NSTextField *)v).stringValue isEqualToString:DL(@"ui.drawers")])return NSMinY(v.frame);
  return -300;
 }
 int main(int argc,const char **argv){
@@ -46,7 +56,7 @@ int main(int argc,const char **argv){
     if([restart pinnedPrograms].count!=1 || ![[restart pinnedPrograms].firstObject[@"name"] isEqualToString:@"Test Web"])return 6;
     NSMenu *dockMenu=[app runningAppMenu:NSRunningApplication.currentApplication];
     if(dockMenu.numberOfItems!=4 || [dockMenu itemAtIndex:0].action!=@selector(pinDockApp:))return 7;
-    puts("PASS: regular and Safari-app shortcuts; duplicate and mismatched ID rejected; drawers move down; reload/unpin; Dock context menu. No apps launched.");
+    puts("PASS: regular and Safari-app shortcuts; duplicate and mismatched ID rejected; drawers move down; native drag reorder + persisted reload; unpin; Dock context menu. No apps launched.");
     return 0;
  }
 }

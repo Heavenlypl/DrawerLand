@@ -895,6 +895,107 @@ static NSString *wbDeleteNames(NSArray<NSDictionary *> *records) {
 -(void)viewWillMoveToSuperview:(NSView *)v { if(!v)[self clearHover]; [super viewWillMoveToSuperview:v]; }
 @end
 
+static NSPasteboardType const wbPinnedPasteboardType=@"local.filelister.community.pinned-program";
+@interface WBPinnedButton : WBActionButton <NSDraggingSource>
+@end
+@implementation WBPinnedButton
+-(void)mouseDown:(NSEvent *)down {
+    if(!self.enabled || !self.identifier.length || !self.window){[super mouseDown:down];return;}
+    [NSApp preventWindowOrdering]; [self highlight:YES];
+    NSPoint start=down.locationInWindow;
+    NSEventMask mask=NSEventMaskLeftMouseDragged|NSEventMaskLeftMouseUp|NSEventMaskKeyDown;
+    for(;;){
+        NSEvent *event=[self.window nextEventMatchingMask:mask untilDate:NSDate.distantFuture inMode:NSEventTrackingRunLoopMode dequeue:YES];
+        if(!event || event.type==NSEventTypeKeyDown){[self highlight:NO];return;}
+        if(event.type==NSEventTypeLeftMouseUp){
+            [self highlight:NO];
+            if(NSPointInRect([self convertPoint:event.locationInWindow fromView:nil],self.bounds))[self performClick:nil];
+            return;
+        }
+        NSPoint p=event.locationInWindow;
+        if(hypot(p.x-start.x,p.y-start.y)<5)continue;
+        [self highlight:NO];
+        NSPasteboardItem *writer=[NSPasteboardItem new];
+        [writer setString:self.identifier forType:wbPinnedPasteboardType];
+        NSDraggingItem *item=[[NSDraggingItem alloc] initWithPasteboardWriter:writer];
+        NSBitmapImageRep *rep=[self bitmapImageRepForCachingDisplayInRect:self.bounds];
+        NSImage *ghost=nil;
+        if(rep){
+            [self cacheDisplayInRect:self.bounds toBitmapImageRep:rep];
+            ghost=[[NSImage alloc] initWithSize:self.bounds.size];[ghost addRepresentation:rep];
+        }
+        [item setDraggingFrame:self.bounds contents:ghost?:self.image];
+        NSDraggingSession *session=[self beginDraggingSessionWithItems:@[item] event:event source:self];
+        session.animatesToStartingPositionsOnCancelOrFail=NO;
+        return;
+    }
+}
+-(NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    return context==NSDraggingContextWithinApplication?NSDragOperationMove:NSDragOperationNone;
+}
+@end
+
+@interface WBPinnedShelf : SidebarSurface <NSDraggingDestination>
+@property(copy) BOOL (^movePin)(NSString *,NSUInteger);
+@property NSView *insertionLine;
+@end
+@implementation WBPinnedShelf
+-(instancetype)initWithFrame:(NSRect)frame {
+    if((self=[super initWithFrame:frame]))[self registerForDraggedTypes:@[wbPinnedPasteboardType]];
+    return self;
+}
+-(NSArray<WBPinnedButton *> *)pinRows {
+    NSMutableArray *pins=[NSMutableArray array];
+    for(NSView *view in self.subviews)if([view isKindOfClass:WBPinnedButton.class])[pins addObject:view];
+    [pins sortUsingComparator:^NSComparisonResult(WBPinnedButton *a,WBPinnedButton *b){
+        CGFloat ay=NSMinY(a.frame),by=NSMinY(b.frame);
+        return ay<by?NSOrderedAscending:ay>by?NSOrderedDescending:NSOrderedSame;
+    }];
+    return pins;
+}
+-(NSUInteger)pinSlotForPoint:(NSPoint)p {
+    NSArray<WBPinnedButton *> *pins=[self pinRows];
+    if(pins.count<2 || p.x<0 || p.x>NSWidth(self.bounds) ||
+       p.y<NSMinY(pins.firstObject.frame)-6 || p.y>NSMaxY(pins.lastObject.frame)+8)return NSNotFound;
+    NSUInteger slot=0;
+    while(slot<pins.count && p.y>=NSMidY(pins[slot].frame))slot++;
+    return slot;
+}
+-(void)clearInsertion {
+    [self.insertionLine removeFromSuperview]; self.insertionLine=nil;
+}
+-(NSString *)pinIdentifierFromDrag:(id<NSDraggingInfo>)info {
+    id src=info.draggingSource;
+    if(![src isKindOfClass:WBPinnedButton.class] || [src superview]!=self)return nil;
+    NSString *identifier=[info.draggingPasteboard stringForType:wbPinnedPasteboardType];
+    return [identifier isEqualToString:[src identifier]]?identifier:nil;
+}
+-(NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info {
+    [self clearInsertion];
+    if(![self pinIdentifierFromDrag:info])return NSDragOperationNone;
+    NSUInteger slot=[self pinSlotForPoint:[self convertPoint:info.draggingLocation fromView:nil]];
+    if(slot==NSNotFound)return NSDragOperationNone;
+    NSArray<WBPinnedButton *> *rows=[self pinRows];
+    CGFloat y=slot<rows.count?NSMinY(rows[slot].frame)-2:NSMaxY(rows.lastObject.frame)+1;
+    self.insertionLine=[[NSView alloc] initWithFrame:NSMakeRect(10,y,153,2)];
+    paint(self.insertionLine,rgb(37,76,151),NO); [self addSubview:self.insertionLine];
+    return NSDragOperationMove;
+}
+-(NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info {return [self draggingUpdated:info];}
+-(void)draggingExited:(id<NSDraggingInfo>)info { [self clearInsertion]; }
+-(BOOL)prepareForDragOperation:(id<NSDraggingInfo>)info {
+    return [self pinIdentifierFromDrag:info]!=nil &&
+           [self pinSlotForPoint:[self convertPoint:info.draggingLocation fromView:nil]]!=NSNotFound;
+}
+-(BOOL)performDragOperation:(id<NSDraggingInfo>)info {
+    NSString *source=[self pinIdentifierFromDrag:info];
+    NSUInteger slot=[self pinSlotForPoint:[self convertPoint:info.draggingLocation fromView:nil]];
+    [self clearInsertion];
+    return source && slot!=NSNotFound && self.movePin ? self.movePin(source,slot):NO;
+}
+-(void)concludeDragOperation:(id<NSDraggingInfo>)info { [self clearInsertion]; }
+@end
+
 static WBActionButton *actionButton(NSString *title,id target,SEL action,NSRect f,NSView *parent,NSAutoresizingMaskOptions mask) {
     WBActionButton *b=[[WBActionButton alloc] initWithFrame:f]; b.title=title; b.target=target; b.action=action;
     b.autoresizingMask=mask; b.bezelStyle=NSBezelStyleRounded; b.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
@@ -930,6 +1031,60 @@ static BOOL wbNeedsSizeScan(NSDictionary *entry) {
 static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     if(lhs.isFileURL && rhs.isFileURL) return [lhs.URLByStandardizingPath.path isEqualToString:rhs.URLByStandardizingPath.path];
     return [lhs.absoluteString isEqualToString:rhs.absoluteString];
+}
+
+@interface WBNavigationButton : NSButton <NSDraggingDestination>
+@property BOOL consideredHover;
+@end
+@implementation WBNavigationButton
+-(instancetype)initWithFrame:(NSRect)frame {
+    if((self=[super initWithFrame:frame]))[self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
+    return self;
+}
+-(NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+    self.consideredHover=NO;
+    return [self draggingUpdated:sender];
+}
+-(NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+    if(self.consideredHover)return NSDragOperationNone;
+    self.consideredHover=YES;
+    if(!self.enabled)return NSDragOperationNone;
+    NSArray *urls=[sender.draggingPasteboard readObjectsForClasses:@[NSURL.class]
+        options:@{NSPasteboardURLReadingFileURLsOnlyKey:@YES}];
+    if(urls.count && self.target && self.action)
+        [NSApp sendAction:self.action to:self.target from:self];
+    return NSDragOperationNone;
+}
+-(void)draggingExited:(id<NSDraggingInfo>)sender { self.consideredHover=NO; }
+-(BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender { return NO; }
+-(BOOL)performDragOperation:(id<NSDraggingInfo>)sender { return NO; }
+@end
+
+// A hint drawn under the pointer must not steal clicks, selection, or drops.
+@interface WBPassiveHint : NSView
+@end
+@implementation WBPassiveHint
+-(NSView *)hitTest:(NSPoint)point { return nil; }
+@end
+
+@interface WBListerPosition : NSObject
+@property(copy) NSString *topID;
+@property NSInteger topIndex;
+@property CGFloat offset;
+@property(copy) NSSet<NSString *> *selectedIDs;
+@end
+@implementation WBListerPosition
+@end
+@interface WBListerVisit : NSObject
+@property NSURL *url;
+@property WBListerPosition *position;
+@end
+@implementation WBListerVisit
+@end
+
+static NSString *wbListerRowID(NSDictionary *entry) {
+    NSURL *url=entry[@"url"];
+    return url.isFileURL?url.URLByStandardizingPath.path:url.absoluteString;
 }
 
 @interface Desk : NSObject <NSTableViewDelegate,NSTableViewDataSource>
@@ -988,6 +1143,8 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
 @property NSMutableDictionary<NSString *,NSOperation *> *sizeJobs;
 @property NSUInteger pathRevision;
 @property WorkTable *table;
+@property BOOL fittingListerColumns;
+-(void)fitListerColumns:(NSNotification *)note;
 @property NSTextField *caption,*pathView,*status;
 @property NSButton *roleButton;
 @property NSScrollView *driveStrip;
@@ -1002,7 +1159,12 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
 @property DrawerGrip *titleGrip;
 -(void)setActiveAppearance:(BOOL)active;
 @property NSButton *backButton,*upButton;
-@property NSMutableArray<NSURL *> *history;
+@property NSMutableArray<WBListerVisit *> *history;
+@property NSView *missingTargetHint;
+-(WBListerPosition *)captureListerPosition;
+-(void)restoreListerPosition:(WBListerPosition *)position;
+-(void)navigate:(NSURL *)u remember:(BOOL)remember restoring:(WBListerPosition *)position completion:(void (^)(BOOL))done;
+-(void)showMissingTargetHint;
 @property NSURL *directory,*testOpened;
 @property NSArray<NSDictionary *> *items;
 @property NSUInteger revision;
@@ -1022,7 +1184,10 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     return [NSURL fileURLWithPath:p.length?p:NSHomeDirectory() isDirectory:YES];
 }
 -(NSButton *)button:(NSString *)name action:(SEL)action frame:(NSRect)f parent:(NSView *)parent mask:(NSAutoresizingMaskOptions)mask {
-    NSButton *b=[NSButton buttonWithTitle:name target:self action:action];
+    NSButton *b;
+    if(action==@selector(goBack:) || action==@selector(goUp:)){
+        b=[[WBNavigationButton alloc] initWithFrame:f]; b.title=name; b.target=self; b.action=action;
+    } else b=[NSButton buttonWithTitle:name target:self action:action];
     b.frame=f; b.autoresizingMask=mask; b.bezelStyle=NSBezelStyleRounded;
     b.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
     [parent addSubview:b]; return b;
@@ -1146,11 +1311,15 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     list.hasVerticalScroller=YES; list.autohidesScrollers=YES; list.borderType=NSBezelBorder;
     self.table=[[WorkTable alloc] initWithFrame:list.contentView.bounds]; self.table.headerView=[[NSTableHeaderView alloc] initWithFrame:NSMakeRect(0,0,fw-16,22)];
     self.table.rowHeight=24; self.table.usesAlternatingRowBackgroundColors=YES;
-    NSTableColumn *col=[[NSTableColumn alloc] initWithIdentifier:@"name"]; col.title=DL(@"ui.name"); col.minWidth=105; col.width=MAX(150,NSWidth(list.contentView.bounds)-244);
-    col.resizingMask=NSTableColumnAutoresizingMask|NSTableColumnUserResizingMask; [self.table addTableColumn:col];
-    NSTableColumn *date=[[NSTableColumn alloc] initWithIdentifier:@"date"]; date.title=DL(@"ui.date_modified"); date.width=144; date.minWidth=100; date.resizingMask=NSTableColumnUserResizingMask; [self.table addTableColumn:date];
-    NSTableColumn *size=[[NSTableColumn alloc] initWithIdentifier:@"size"]; size.title=DL(@"ui.size"); size.width=91; size.minWidth=60; size.resizingMask=NSTableColumnUserResizingMask; [self.table addTableColumn:size];
-    self.table.columnAutoresizingStyle=NSTableViewFirstColumnOnlyAutoresizingStyle;
+    NSTableColumn *col=[[NSTableColumn alloc] initWithIdentifier:@"name"]; col.title=DL(@"ui.name");
+    NSTableColumn *date=[[NSTableColumn alloc] initWithIdentifier:@"date"]; date.title=DL(@"ui.date_modified");
+    NSTableColumn *size=[[NSTableColumn alloc] initWithIdentifier:@"size"]; size.title=DL(@"ui.size");
+    for(NSTableColumn *c in @[col,date,size]){
+        c.minWidth=1; c.maxWidth=CGFLOAT_MAX; c.resizingMask=(NSTableColumnResizingOptions)0;
+        [self.table addTableColumn:c];
+    }
+    self.table.allowsColumnResizing=NO;
+    self.table.columnAutoresizingStyle=NSTableViewNoColumnAutoresizing;
     self.table.dataSource=self; self.table.delegate=self; self.table.target=self; self.table.doubleAction=@selector(openDouble:);
     __weak Desk *weakSelf=self;
     self.table.activate=^{ [weakSelf openCurrent:nil]; };
@@ -1172,6 +1341,9 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     [self.table setDraggingSourceOperationMask:NSDragOperationCopy forLocal:YES];
     [self.table setDraggingSourceOperationMask:NSDragOperationCopy forLocal:NO];
     list.documentView=self.table; [frame addSubview:list];
+    list.contentView.postsFrameChangedNotifications=YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(fitListerColumns:) name:NSViewFrameDidChangeNotification object:list.contentView];
+    [self fitListerColumns:nil];
     list.contentView.postsBoundsChangedNotifications=YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(visibleRowsChanged:) name:NSViewBoundsDidChangeNotification object:list.contentView];
     self.status=label(@"",12,NSFontWeightRegular,ink,NSMakeRect(10,14,fw-42,20));
@@ -1227,6 +1399,28 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
             }];
         });
     });
+}
+// Fit to the clip view, not to the document width or to any filename.
+-(void)fitListerColumns:(NSNotification *)note {
+    WorkTable *table=self.table;
+    NSClipView *clip=table.enclosingScrollView.contentView;
+    if(self.fittingListerColumns || !clip || table.tableColumns.count!=3)return;
+    const CGFloat spacing=MAX(0,table.intercellSpacing.width);
+    // Reserve room for all AppKit intercell gaps (including the outer gap).
+    const CGFloat available=floor(NSWidth(clip.bounds)-3*spacing);
+    if(available<3)return;
+    NSTableColumn *name=[table tableColumnWithIdentifier:@"name"],*date=[table tableColumnWithIdentifier:@"date"],*size=[table tableColumnWithIdentifier:@"size"];
+    const CGFloat metadata=MIN(254,MAX(2,available-MIN(88,floor(available*.30))));
+    const CGFloat dateWidth=MIN(metadata-1,MAX(1,floor(metadata*150/254)));
+    const CGFloat sizeWidth=metadata-dateWidth;
+    const CGFloat nameWidth=available-dateWidth-sizeWidth;
+    self.fittingListerColumns=YES;
+    // Shrink the expandable column before changing the reserved widths.
+    if(name.width>nameWidth)name.width=nameWidth;
+    if(date.width!=dateWidth)date.width=dateWidth;
+    if(size.width!=sizeWidth)size.width=sizeWidth;
+    if(name.width!=nameWidth)name.width=nameWidth;
+    self.fittingListerColumns=NO;
 }
 -(void)visibleRowsChanged:(NSNotification *)n {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(fillSizes) object:nil];
@@ -1296,8 +1490,11 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     }];
 }
 -(void)goBack:(id)sender {
-    NSURL *u=self.history.lastObject;
-    if (u) { [self.history removeLastObject]; [self navigate:u remember:NO completion:nil]; }
+    WBListerVisit *visit=self.history.lastObject;
+    if(visit){
+        [self.history removeLastObject];
+        [self navigate:visit.url remember:NO restoring:visit.position completion:nil];
+    }
 }
 -(void)goUp:(id)sender {
     if (!self.directory || isComputer(self.directory)) return;
@@ -1370,6 +1567,40 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
         return [a[@"name"] localizedStandardCompare:b[@"name"]];
     }];
 }
+-(WBListerPosition *)captureListerPosition {
+    WBListerPosition *position=[WBListerPosition new];
+    NSRect visible=self.table.enclosingScrollView.contentView.bounds;
+    NSRange rows=[self.table rowsInRect:visible];
+    position.topIndex=rows.location<self.items.count?(NSInteger)rows.location:-1;
+    if(position.topIndex>=0){
+        position.topID=wbListerRowID(self.items[position.topIndex]);
+        position.offset=NSMinY(visible)-NSMinY([self.table rectOfRow:position.topIndex]);
+    }
+    NSMutableSet *selected=[NSMutableSet set];
+    [self.table.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger i,BOOL *stop){
+        if(i<self.items.count){NSString *identifier=wbListerRowID(self.items[i]); if(identifier)[selected addObject:identifier];}
+    }];
+    position.selectedIDs=selected;
+    return position;
+}
+-(void)restoreListerPosition:(WBListerPosition *)position {
+    if(!position)return;
+    NSInteger top=-1;
+    NSMutableIndexSet *selected=[NSMutableIndexSet indexSet];
+    for(NSUInteger i=0;i<self.items.count;i++){
+        NSString *identifier=wbListerRowID(self.items[i]);
+        if(identifier && [position.selectedIDs containsObject:identifier])[selected addIndex:i];
+        if(top<0 && [identifier isEqualToString:position.topID])top=(NSInteger)i;
+    }
+    [self.table selectRowIndexes:selected byExtendingSelection:NO];
+    if(top<0 && self.items.count)top=MIN(MAX(0,position.topIndex),(NSInteger)self.items.count-1);
+    NSClipView *clip=self.table.enclosingScrollView.contentView;
+    NSRect wanted=clip.bounds;
+    wanted.origin.y=top>=0?NSMinY([self.table rectOfRow:top])+position.offset:0;
+    [clip scrollToPoint:[clip constrainBoundsRect:wanted].origin];
+    [self.table.enclosingScrollView reflectScrolledClipView:clip];
+    [self updateFileSummary]; [self visibleRowsChanged:nil];
+}
 -(void)replaceRowsPreservingContext:(NSArray<NSDictionary *> *)rows {
     NSClipView *clip=self.table.enclosingScrollView.contentView;
     NSPoint pos=clip.bounds.origin; NSInteger oldTop=[self.table rowAtPoint:pos];
@@ -1438,15 +1669,19 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     [self navigate:self.directory remember:NO completion:done];
 }
 -(void)navigate:(NSURL *)u remember:(BOOL)remember completion:(void (^)(BOOL))done {
+    [self navigate:u remember:remember restoring:nil completion:done];
+}
+-(void)navigate:(NSURL *)u remember:(BOOL)remember restoring:(WBListerPosition *)position completion:(void (^)(BOOL))done {
     if(!u)return;
     BOOL keep=self.listLoaded && wbSameListerURL(u,self.directory);
-    if(!keep)[self closeFileDecision];
-    if (remember && self.directory) {
-        NSURL *prev=self.directory;
-        BOOL same=prev.isFileURL && u.isFileURL ?
-            [prev.URLByStandardizingPath.path isEqualToString:u.URLByStandardizingPath.path] :
-            [prev.absoluteString isEqualToString:u.absoluteString];
-        if(!same) [self.history addObject:prev];
+    if(!keep){
+        [self closeFileDecision];
+        [self.missingTargetHint removeFromSuperview]; self.missingTargetHint=nil;
+    }
+    if(remember && self.directory && !wbSameListerURL(u,self.directory)){
+        WBListerVisit *visit=[WBListerVisit new]; visit.url=self.directory; visit.position=[self captureListerPosition];
+        [self.history addObject:visit];
+        if(self.history.count>128)[self.history removeObjectAtIndex:0];
     }
     if(!keep){
         [self stopFolderWatch];
@@ -1474,7 +1709,17 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     if(!keep){
         self.items=[self orderedRows:cached?:@[]]; [self summarizeItemKinds]; [self.table deselectAll:nil]; [self.table reloadData];
         self.listLoaded=cached!=nil;
+        if(cached && position)[self restoreListerPosition:position];
+        else{
+            NSClipView *clip=self.table.enclosingScrollView.contentView;
+            NSRect wanted=clip.bounds; wanted.origin=NSZeroPoint;
+            [clip scrollToPoint:[clip constrainBoundsRect:wanted].origin];
+            [self.table.enclosingScrollView reflectScrolledClipView:clip];
+        }
     }
+    // A cached Back is restored above; the full refresh preserves the LIVE
+    // position rather than replaying history after a subsequent user scroll.
+    BOOL restoreAfterLoad=position && !keep && !cached;
     self.status.stringValue=keep?DL(@"ui.refreshing"):DL(@"ui.loading"); self.status.toolTip=self.status.stringValue;
     if(cached && !keep)[self updateFileSummary]; [self updateControls];
     NSError *(^test)(NSURL *)=self.testListing;
@@ -1482,7 +1727,7 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
         NSError *err=test?test(u):nil;
         BOOL (^cancelled)(void)=^BOOL { return self.listRevision!=ticket; };
         void (^preview)(NSArray *)=nil;
-        if(!keep && !cached && !self.smoke)
+        if(!keep && !cached && !self.smoke && !restoreAfterLoad)
             preview=^(NSArray *rows){
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if(cancelled())return;
@@ -1503,6 +1748,7 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
             } else {
                 if(rows.count<=90000)[folderCache setObject:rows forKey:p cost:rows.count+1];
                 [self acceptRows:rows];
+                if(restoreAfterLoad)[self restoreListerPosition:position];
             }
             [self updateControls]; [self updateFileSummary]; [self visibleRowsChanged:nil]; if(done)done(!err);
             if(self.listRevision==ticket && self.autoPending)[self requestAutoRefresh];
@@ -2097,6 +2343,34 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     }
     [self.pane addSubview:strip positioned:NSWindowAbove relativeTo:nil]; if(focusHere)[self.window makeFirstResponder:strip];
 }
+-(void)showMissingTargetHint {
+    if(!self.pane.superview || self.fileDecisionIsConfirmation || self.transferJob)return;
+    [self.missingTargetHint removeFromSuperview];
+    CGFloat paneW=NSWidth(self.pane.bounds), paneH=NSHeight(self.pane.bounds);
+    CGFloat width=MIN(400,paneW-14);
+    if(width<70 || paneH<40)return;
+    NSString *message=DL(@"ui.no_target_cursor_hint");
+    NSFont *font=[NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    CGFloat lineHeight=ceil([message boundingRectWithSize:NSMakeSize(width-16,CGFLOAT_MAX)
+        options:NSStringDrawingUsesLineFragmentOrigin|NSStringDrawingUsesFontLeading
+        attributes:@{NSFontAttributeName:font}].size.height)+2;
+    CGFloat height=MIN(lineHeight+14,paneH-14);
+    NSPoint cursor=[self.pane convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
+    CGFloat x=MAX(7,MIN(cursor.x-8,paneW-width-7));
+    CGFloat y=MAX(7,MIN(cursor.y-height-9,paneH-height-7));
+    WBPassiveHint *hint=[[WBPassiveHint alloc] initWithFrame:NSMakeRect(x,y,width,height)];
+    paint(hint,rgb(29,43,66),YES);
+    NSTextField *field=[NSTextField wrappingLabelWithString:message];
+    field.font=font; field.textColor=NSColor.whiteColor; field.frame=NSMakeRect(8,7,width-16,height-14);
+    [hint addSubview:field]; [self.pane addSubview:hint positioned:NSWindowAbove relativeTo:nil];
+    self.missingTargetHint=hint;
+    __weak Desk *owner=self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,4*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        if(owner.missingTargetHint==hint){
+            [hint removeFromSuperview]; owner.missingTargetHint=nil;
+        }
+    });
+}
 -(void)showFileIssue:(NSString *)title detail:(NSString *)detail {
     if(self.fileDecisionIsConfirmation || self.transferJob)return;
     __weak Desk *weakSelf=self;
@@ -2346,7 +2620,13 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     [self.sidebar addSubview:label(title,10,NSFontWeightBold,rgb(68,79,98),NSMakeRect(13,y,153,16))];
 }
 -(void)sidebarButton:(NSString *)name icon:(NSString *)icon color:(NSColor *)color action:(SEL)action y:(CGFloat)y tag:(NSInteger)tag path:(NSString *)path gear:(BOOL)gear {
-    WBActionButton *b=actionButton(name,self,action,NSMakeRect(8,y,159,34),self.sidebar,0);
+    WBActionButton *b;
+    if(action==@selector(openPinnedProgram:)){
+        b=[[WBPinnedButton alloc] initWithFrame:NSMakeRect(8,y,159,34)];
+        b.title=name; b.target=self; b.action=action;
+        b.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
+        [self.sidebar addSubview:b];
+    } else b=actionButton(name,self,action,NSMakeRect(8,y,159,34),self.sidebar,0);
     b.launcher=action==@selector(openPinnedProgram:);
     if(gear)b.secondaryAction=@selector(editCustom:);
     else if(action==@selector(openPinnedProgram:))b.secondaryAction=@selector(pinnedProgramMenu:);
@@ -2354,7 +2634,7 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     b.image=[[NSImage imageWithSystemSymbolName:icon accessibilityDescription:nil]
              imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightMedium]];
     b.imagePosition=NSImageLeading; b.contentTintColor=color; b.tag=tag; b.identifier=path; b.toolTip=path?:name;
-    if(action==@selector(openPinnedProgram:))b.toolTip=DL(@"ui.left_click_open_right_click_unpin");
+    if(action==@selector(openPinnedProgram:))b.toolTip=DL(@"ui.pin_reorder_tooltip");
     else if(gear)b.toolTip=[NSString stringWithFormat:DL(@"ui.right_click_to_assign_a_folder"),path?:name];
 }
 -(NSString *)pathForSlot:(NSInteger)slot {
@@ -2367,6 +2647,7 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
 }
 -(void)layoutSidebar {
     if(!self.sidebar)return;
+    if([self.sidebar isKindOfClass:WBPinnedShelf.class])[(WBPinnedShelf *)self.sidebar clearInsertion];
     NSPoint pos=self.sidebarScroll.contentView.bounds.origin;
     for(NSView *v in self.sidebar.subviews.copy)[v removeFromSuperview];
     CGFloat y=10;
@@ -2910,6 +3191,19 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
         if(error)dispatch_async(dispatch_get_main_queue(),^{[self webAppError:entry[@"name"] explanation:error.localizedDescription];});
     }];
 }
+-(BOOL)movePinnedProgram:(NSString *)identifier toSlot:(NSUInteger)slot {
+    NSMutableArray *pins=[[self pinnedPrograms] mutableCopy];
+    if(slot>pins.count)return NO;
+    NSUInteger from=[pins indexOfObjectPassingTest:^BOOL(NSDictionary *entry,NSUInteger i,BOOL *stop){
+        return [entry[@"id"] isEqualToString:identifier];
+    }];
+    if(from==NSNotFound)return NO;
+    if(slot>from)slot--;
+    if(slot==from)return YES;
+    NSDictionary *entry=pins[from]; [pins removeObjectAtIndex:from]; [pins insertObject:entry atIndex:slot];
+    [[self pinnedDefaults] setObject:pins forKey:wbPinnedProgramsKey]; [self layoutSidebar];
+    return YES;
+}
 -(NSMenu *)runningAppMenu:(NSRunningApplication *)app {
     NSMenu *menu=[[NSMenu alloc] initWithTitle:app.localizedName?:DL(@"ui.app")];
     menu.autoenablesItems=YES;
@@ -3213,7 +3507,8 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     self.window=[[WBWindow alloc] initWithContentRect:NSMakeRect(0,0,w,h)
               styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable
               backing:NSBackingStoreBuffered defer:NO];
-    self.ordinaryStyle=self.window.styleMask; self.window.delegate=self; self.window.title=@"DrawerLand"; self.window.minSize=NSMakeSize(920,440);
+    NSString *desktopTitle=[DLActiveID isEqualToString:@"pl"]?@"Szuflandia":@"DrawerLand";
+    self.ordinaryStyle=self.window.styleMask; self.window.delegate=self; self.window.title=desktopTitle; self.window.minSize=NSMakeSize(920,440);
     self.window.appearance=[NSAppearance appearanceNamed:NSAppearanceNameAqua];
     self.window.collectionBehavior=NSWindowCollectionBehaviorFullScreenPrimary;
     DesktopSurface *desktop=[[DesktopSurface alloc] initWithFrame:NSMakeRect(0,0,w,h)];
@@ -3222,13 +3517,16 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     NSView *bar=[[NSView alloc] initWithFrame:NSMakeRect(0,h-46,w,46)];
     bar.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin;
     paint(bar,navy,NO); [desktop addSubview:bar];
-    [bar addSubview:label(@"DrawerLand",19,NSFontWeightBold,NSColor.whiteColor,NSMakeRect(18,12,175,25))];
-    NSTextField *ver=label(@"1.0.0  /  Mac",12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
+    [bar addSubview:label(desktopTitle,19,NSFontWeightBold,NSColor.whiteColor,NSMakeRect(18,12,175,25))];
+    NSTextField *ver=label(@"1.0.2  /  Mac",12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
     ver.autoresizingMask=NSViewMinXMargin; [bar addSubview:ver];
 
     self.sidebarScroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(2,dockTop,179,h-51-dockTop)];
     self.sidebarScroll.autoresizingMask=NSViewHeightSizable; self.sidebarScroll.hasVerticalScroller=YES; self.sidebarScroll.autohidesScrollers=YES; self.sidebarScroll.drawsBackground=NO;
-    self.sidebar=[[SidebarSurface alloc] initWithFrame:NSMakeRect(0,0,176,1)];
+    WBPinnedShelf *pinShelf=[[WBPinnedShelf alloc] initWithFrame:NSMakeRect(0,0,176,1)];
+    self.sidebar=pinShelf;
+    __weak WorkbenchApp *pinOwner=self;
+    pinShelf.movePin=^BOOL(NSString *program,NSUInteger slot){return [pinOwner movePinnedProgram:program toSlot:slot];};
     self.sidebarScroll.documentView=self.sidebar; [desktop addSubview:self.sidebarScroll]; [self layoutSidebar];
     __weak WorkbenchApp *weakSelf=self;
     desktop.openComputer=^(NSPoint p){[weakSelf newDrawerUnderMouse:p];};
@@ -3273,9 +3571,37 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     if(args.count==1 && self.fillDesktopEnabled)[self fitDesktop];
     [self.window makeKeyAndOrderFront:nil]; [self syncDock:nil];
     if(self.trackListerSession)[self restoreListerSessionIfEnabled:NSUserDefaults.standardUserDefaults];
-    if(args.count==3 && [args[1] isEqualToString:@"--locale-ui-smoke"]) {
+    if(args.count==2 && [args[1] isEqualToString:@"--columns-smoke"]) {
+        Desk *d=[self makeDrawer:computerURL() smoke:YES];
+        d.pane.compactMinimum=360;
+        NSString *longName=[@"" stringByPaddingToLength:240 withString:@"Very long document " startingAtIndex:0];
+        NSScrollView *list=d.table.enclosingScrollView;
+        [d acceptRows:@[@{@"url":[NSURL fileURLWithPath:@"/tmp/synthetic.txt"],@"name":longName,
+                         @"date":[NSDate date],@"size":@(8796093022208LL),@"folder":@NO}]];
+        CGFloat lastName=-1;
+        for(NSNumber *width in @[@360,@420,@520,@705,@940,@400,@364]){
+            NSRect frame=d.pane.frame; frame.size.width=width.doubleValue; d.pane.frame=frame;
+            [list layoutSubtreeIfNeeded];
+            NSArray *columns=d.table.tableColumns;
+            CGFloat clipWidth=NSWidth(list.contentView.bounds);
+            NSTableColumn *name=columns[0],*date=columns[1],*size=columns[2];
+            NSRect first=[d.table rectOfColumn:0], second=[d.table rectOfColumn:1], third=[d.table rectOfColumn:2];
+            printf("width=%.0f clip=%.0f name=%.0f date=%.0f size=%.0f right=%.0f\n",width.doubleValue,clipWidth,name.width,date.width,size.width,NSMaxX(third));
+            if(name.width<60 || date.width<118 || size.width<80 ||
+               NSMinX(second)<NSMaxX(first)-1 || NSMinX(third)<NSMaxX(second)-1 ||
+               NSMaxX(third)>clipWidth+.5 || clipWidth-NSMaxX(third)>6)exit(231);
+            if(width.integerValue==705 && name.width<=lastName)exit(232);
+            lastName=name.width;
+            NSTableCellView *cell=(NSTableCellView *)[d tableView:d.table viewForTableColumn:name row:0];
+            if(cell.textField.lineBreakMode!=NSLineBreakByTruncatingMiddle || ![cell.textField.toolTip isEqualToString:longName])exit(233);
+        }
+        [d tableView:d.table didClickTableColumn:d.table.tableColumns[2]];
+        if(![d.sortKey isEqualToString:@"size"] || NSMaxX([d.table rectOfColumn:2])>NSWidth(list.contentView.bounds)+.5)exit(234);
+        puts("OK: three columns fit 360–940 pt; names truncate, size sorting retained.");
+        exit(0);
+    } else if(args.count==3 && [args[1] isEqualToString:@"--locale-ui-smoke"]) {
         BOOL polish=[args[2] isEqualToString:@"pl"];
-        if(![self.window.title isEqualToString:@"DrawerLand"] ||
+        if(![self.window.title isEqualToString:polish?@"Szuflandia":@"DrawerLand"] ||
            ![NSApp.mainMenu itemWithTitle:polish?@"Widok":@"View"])exit(201);
         [self showSettings:nil];
         if(![self.settingsPanel.title isEqualToString:polish?@"Ustawienia DrawerLand":@"DrawerLand Settings"] ||
@@ -3638,15 +3964,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     }
     if(targets.count){[source queueFileJob:urls targets:targets moving:moving clipboard:-1];return;}
     if(excluded){[source showFileIssue:DL(@"ui.the_target_is_the_same_folder_as_the_source") detail:DL(@"ui.mark_a_different_folder_as_target")];return;}
-    if(self.window.attachedSheet)return;
-    NSOpenPanel *panel=[NSOpenPanel openPanel]; panel.canChooseDirectories=YES; panel.canChooseFiles=NO;
-    panel.allowsMultipleSelection=NO; panel.canCreateDirectories=NO; panel.prompt=moving?DL(@"ui.move_here"):DL(@"ui.copy_here");
-    panel.message=DL(@"ui.choose_the_destination_folder");
-    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){
-        if(response!=NSModalResponseOK || !panel.URL.isFileURL || !source.pane.superview)return;
-        if(wbSameListerURL(panel.URL,source.directory)){[source showFileIssue:DL(@"ui.the_target_is_the_same_folder_as_the_source") detail:DL(@"ui.choose_a_different_folder")];return;}
-        [source queueFileJob:urls targets:@[panel.URL] moving:moving clipboard:-1];
-    }];
+    if(!self.window.attachedSheet)[source showMissingTargetHint];
 }
 -(Desk *)makeDrawer:(NSURL *)url smoke:(BOOL)smoke anchor:(const NSPoint *)anchor {
     Desk *d=[Desk new]; d.window=self.window; d.rootURL=url; d.smoke=smoke;

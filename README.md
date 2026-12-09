@@ -1,6 +1,6 @@
 # DrawerLand
 
-[Read in Polish ↓](#polski)
+[Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md)
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
@@ -20,7 +20,7 @@ Bring up just the windows you need for the task at hand, then click the desktop 
 
 It's the Amiga and Directory Opus way of working, brought to the Mac: **files at hand, apps one click away.** It's also the result of 30 years of using computers and working across operating systems. I kept the bits that were fastest, easiest, and most useful in everyday work.
 
-A detailed guide to the features will be available in a separate file.
+For setup and step-by-step instructions, see the [English user guide](docs/Manual.EN.md).
 
 ## Screenshots / Zrzuty ekranu
 
@@ -48,4 +48,4 @@ Menedżer plików jest szybki, szczególnie tam, gdzie zwykle zaczyna się czeka
 
 To sposób pracy z Amigi i Directory Opusa przeniesiony na Maca: **pliki pod ręką, programy o klik dalej**. To też suma 30 lat codziennej pracy z komputerami i różnymi systemami operacyjnymi. Wybrałem z nich to, co najlepsze, najszybsze i najwygodniejsze.
 
-Szczegółowy opis możliwości pojawi się w osobnym pliku.
+Szczegółowy opis i przykłady znajdziesz w [polskiej instrukcji obsługi](docs/Instrukcja.PL.md).
