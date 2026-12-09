@@ -1,0 +1,327 @@
+#import <AppKit/AppKit.h>
+#import "LocaleEngine.h"
+#import <mach/mach.h>
+#import <sys/mount.h>
+#import <dlfcn.h>
+#import <math.h>
+
+// Read-only, optional sensor backend. Apple exposes only thermal *state* in
+// its public API. Resolve the optional HID symbols at runtime; no helper,
+// root access, writes to the controller, or subprocesses.
+static double WBReadDieTemperature(BOOL *clusterReading) {
+#if defined(__arm64__)
+    static CFTypeRef (*make)(CFAllocatorRef);
+    static void (*match)(CFTypeRef,CFDictionaryRef);
+    static CFArrayRef (*services)(CFTypeRef);
+    static CFTypeRef (*property)(CFTypeRef,CFStringRef);
+    static CFTypeRef (*event)(CFTypeRef,int64_t,int32_t,int64_t);
+    static double (*value)(CFTypeRef,uint32_t);
+    static dispatch_once_t once;
+    dispatch_once(&once,^{
+        void *fw=dlopen("/System/Library/Frameworks/IOKit.framework/IOKit",RTLD_LAZY|RTLD_LOCAL);
+        if(!fw)return;
+        make=dlsym(fw,"IOHIDEventSystemClientCreate");
+        match=dlsym(fw,"IOHIDEventSystemClientSetMatching");
+        services=dlsym(fw,"IOHIDEventSystemClientCopyServices");
+        property=dlsym(fw,"IOHIDServiceClientCopyProperty");
+        event=dlsym(fw,"IOHIDServiceClientCopyEvent");
+        value=dlsym(fw,"IOHIDEventGetFloatValue");
+    });
+    if(!make || !match || !services || !property || !event || !value)return NAN;
+    CFTypeRef client=make(kCFAllocatorDefault);
+    if(!client)return NAN;
+    match(client,(__bridge CFDictionaryRef)@{@"PrimaryUsagePage":@0xff00,@"PrimaryUsage":@5});
+    NSArray *rows=CFBridgingRelease(services(client));
+    double cpu=NAN,soc=NAN;
+    for(id item in rows) {
+        CFTypeRef ref=(__bridge CFTypeRef)item;
+        id raw=CFBridgingRelease(property(ref,CFSTR("Product")));
+        if(![raw isKindOfClass:NSString.class])continue;
+        NSString *name=[raw lowercaseString];
+        BOOL isCPU=[name hasPrefix:@"pacc"] || [name hasPrefix:@"eacc"] || [name hasPrefix:@"cpu "];
+        BOOL isSoC=[name hasPrefix:@"pmu tdie"] || [name hasPrefix:@"pmgr soc die temp"] || [name hasPrefix:@"soc mtr temp"];
+        if(!isCPU && !isSoC)continue;
+        CFTypeRef reading=event(ref,15,0,0);
+        if(!reading)continue;
+        double t=value(reading,15U<<16);
+        CFRelease(reading);
+        if(!isfinite(t) || t<12 || t>125)continue;
+        if(isCPU)cpu=fmax(cpu,t);else soc=fmax(soc,t);
+    }
+    CFRelease(client);
+    *clusterReading=isfinite(cpu);
+    return *clusterReading?cpu:soc;
+#else
+    (void)clusterReading;
+    return NAN;
+#endif
+}
+
+static NSString *WBStatusBytes(uint64_t bytes) {
+    return [NSByteCountFormatter stringFromByteCount:(long long)MIN(bytes,LLONG_MAX)
+                                        countStyle:NSByteCountFormatterCountStyleDecimal];
+}
+
+static NSString *WBStatusThermalState(void) {
+    switch(NSProcessInfo.processInfo.thermalState) {
+        case NSProcessInfoThermalStateNominal:return DL(@"ui.normal");
+        case NSProcessInfoThermalStateFair:return DL(@"ui.elevated");
+        case NSProcessInfoThermalStateSerious:return DL(@"ui.high");
+        case NSProcessInfoThermalStateCritical:return DL(@"ui.critical");
+    }
+    return DL(@"ui.no_reading");
+}
+
+// Enumerate cached mount data only; refresh each drive separately so an
+// unresponsive share can't block the interface or CPU/RAM measurements.
+static NSArray<NSDictionary *> *WBStatusMounts(void) {
+    int count=getfsstat(NULL,0,MNT_NOWAIT);
+    if(count<=0)return @[];
+    size_t slots=(size_t)count+8;
+    struct statfs *entries=calloc(slots,sizeof(*entries));
+    if(!entries)return @[];
+    int got=getfsstat(entries,(int)(slots*sizeof(*entries)),MNT_NOWAIT);
+    NSMutableArray *out=[NSMutableArray array];
+    for(int i=0;i<got && i<(int)slots;i++){
+        struct statfs *row=&entries[i];
+        NSString *path=@(row->f_mntonname);
+        if(!path || (![path isEqualToString:@"/"] &&
+            ![[path stringByDeletingLastPathComponent] isEqualToString:@"/Volumes"]))continue;
+        NSString *name=[path isEqualToString:@"/"]?DL(@"ui.system_disk"):path.lastPathComponent;
+        uint64_t bytes=(uint64_t)row->f_bavail*row->f_bsize;
+        // A separate statfs call below reloads normally functional shares.
+        [out addObject:@{@"path":path,@"name":name,@"bytes":@(bytes),@"total":@((uint64_t)row->f_blocks*row->f_bsize),
+                         @"id":[NSData dataWithBytes:&row->f_fsid length:sizeof(row->f_fsid)]}];
+    }
+    free(entries);
+    [out sortUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b){
+        if([a[@"path"] isEqual:@"/"])return [b[@"path"] isEqual:@"/"]?NSOrderedSame:NSOrderedAscending;
+        if([b[@"path"] isEqual:@"/"])return NSOrderedDescending;
+        return [a[@"name"] localizedStandardCompare:b[@"name"]];
+    }];
+    return out;
+}
+
+
+static const CGFloat WBStatusScale=1.2;
+
+static NSUInteger WBStatusRows(CGFloat height,CGFloat stride) {
+    return (NSUInteger)MAX(1,floor((height-153.0)/stride));
+}
+typedef struct {NSUInteger columns,rows; CGFloat stride;} WBStatusLayout;
+static WBStatusLayout WBStatusDiskLayout(CGFloat h,CGFloat available,NSUInteger count) {
+    CGFloat gap=15;
+    NSUInteger maxColumns=MAX(1,(NSUInteger)floor((available+gap-8)/(165.0+gap)));
+    NSUInteger tall=WBStatusRows(h,33),compact=WBStatusRows(h,22);
+    CGFloat stride=count<=tall?33:count<=compact?22:tall*maxColumns>=count?33:22;
+    NSUInteger perColumn=WBStatusRows(h,stride);
+    NSUInteger cols=MIN(maxColumns,MAX(1,(count+perColumn-1)/perColumn));
+    if(cols*perColumn<count){
+        // Tighten only as much as fits. If there are still too many disks, the last slot is a summary.
+        NSUInteger wanted=(count+cols-1)/cols;
+        stride=MAX(17,(h-153)/wanted);
+        perColumn=MIN(wanted,WBStatusRows(h,stride));
+    }
+    return (WBStatusLayout){cols,perColumn,stride};
+}
+static CGFloat WBStatusFraction(double n,double whole) {
+    return isfinite(n) && isfinite(whole) && whole>0 ? fmax(0,fmin(1,n/whole)) : NAN;
+}
+static CGFloat WBStatusOccupiedFraction(double available,double total) {
+    CGFloat free=WBStatusFraction(available,total);
+    return isfinite(free)?1-free:NAN;
+}
+static NSDictionary *WBStatusDiskData(const struct statfs *st) {
+    return @{@"bytes":@((uint64_t)st->f_bavail*st->f_bsize),@"total":@((uint64_t)st->f_blocks*st->f_bsize)};
+}
+@interface WBStatusView:NSView
+@end
+
+@implementation WBStatusView {
+    NSTimer *_timer;
+    BOOL _sampling,_scanning,_haveCPU;
+    host_cpu_load_info_data_t _previousCPU;
+    double _cpuFraction,_ramFraction,_temperature;
+    NSString *_ramValue,*_thermalTitle,*_thermalValue;
+    NSDate *_nextDiskRefresh,*_nextThermalRefresh;
+    NSArray<NSDictionary *> *_mounts;
+    NSMutableSet<NSString *> *_pendingMounts;
+    NSMutableDictionary<NSString *,NSDictionary *> *_volumes;
+    NSUInteger _diskRefreshOffset;
+}
+
+-(instancetype)initWithFrame:(NSRect)frame {
+    if(!(self=[super initWithFrame:frame]))return nil;
+    self.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+    _cpuFraction=_ramFraction=_temperature=NAN;
+    _ramValue=@"—";_thermalTitle=DL(@"ui.temperature");_thermalValue=@"—";
+    _pendingMounts=[NSMutableSet set];_volumes=[NSMutableDictionary dictionary];
+    [self setAccessibilityElement:YES];
+    [self setAccessibilityRole:NSAccessibilityGroupRole];
+    [self setAccessibilityLabel:DL(@"ui.system_status_and_free_space_on_mounted_drives")];
+    return self;
+}
+-(BOOL)isFlipped{return YES;}
+-(NSView *)hitTest:(NSPoint)point{(void)point;return nil;}
+-(void)resizeSubviewsWithOldSize:(NSSize)oldSize{[super resizeSubviewsWithOldSize:oldSize];[self setNeedsDisplay:YES];}
+
+-(void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [_timer invalidate];_timer=nil;
+    if(!self.window)return;
+    __weak WBStatusView *weakSelf=self;
+    _timer=[NSTimer timerWithTimeInterval:3 repeats:YES block:^(NSTimer *t){[weakSelf sample];}];
+    _timer.tolerance=.4;
+    [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSDefaultRunLoopMode];
+    [self sample];
+}
+-(void)dealloc{[_timer invalidate];}
+-(void)sample {
+    if(!self.window || self.window.isMiniaturized || NSApp.isHidden)return;
+    NSDate *now=NSDate.date;
+    BOOL wantTemp=!_nextThermalRefresh || [_nextThermalRefresh compare:now]!=NSOrderedDescending;
+    if(!_sampling){
+        _sampling=YES;
+        if(wantTemp)_nextThermalRefresh=[now dateByAddingTimeInterval:12];
+        __weak WBStatusView *weakSelf=self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+            mach_port_t host=mach_host_self();
+            host_cpu_load_info_data_t cpu={0};mach_msg_type_number_t nr=HOST_CPU_LOAD_INFO_COUNT;
+            BOOL haveCPU=host_statistics(host,HOST_CPU_LOAD_INFO,(host_info_t)&cpu,&nr)==KERN_SUCCESS;
+            vm_statistics64_data_t vm={0};nr=HOST_VM_INFO64_COUNT;
+            BOOL haveRAM=host_statistics64(host,HOST_VM_INFO64,(host_info64_t)&vm,&nr)==KERN_SUCCESS;
+            mach_port_deallocate(mach_task_self(),host);
+            uint64_t ram=((uint64_t)vm.free_count+vm.inactive_count)*vm_kernel_page_size;
+            BOOL cluster=NO;
+            double temp=wantTemp?WBReadDieTemperature(&cluster):NAN;
+            NSString *heat=wantTemp?(isfinite(temp)?[NSString localizedStringWithFormat:@"%.0f °C",temp]:WBStatusThermalState()):nil;
+            NSString *title=isfinite(temp)?(cluster?DL(@"ui.cpu_temp"):DL(@"ui.soc_temp")):DL(@"ui.thermal_state");
+            dispatch_async(dispatch_get_main_queue(),^{[weakSelf consumeCPU:cpu valid:haveCPU ram:ram valid:haveRAM temperature:temp title:title thermal:heat];});
+        });
+    }
+    if(!_scanning && (!_nextDiskRefresh || [_nextDiskRefresh compare:now]!=NSOrderedDescending)){
+        _scanning=YES;
+        _nextDiskRefresh=[now dateByAddingTimeInterval:15];
+        __weak WBStatusView *weakSelf=self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+            NSArray *mounts=WBStatusMounts();
+            dispatch_async(dispatch_get_main_queue(),^{[weakSelf consumeMounts:mounts];});
+        });
+    }
+}
+-(void)consumeCPU:(host_cpu_load_info_data_t)cpu valid:(BOOL)haveCPU ram:(uint64_t)ram valid:(BOOL)haveRAM temperature:(double)temp title:(NSString *)title thermal:(NSString *)heat {
+    _sampling=NO;
+    if(haveCPU && _haveCPU){
+        uint64_t busy=0,total=0;
+        for(int i=0;i<CPU_STATE_MAX;i++){
+            uint32_t delta=(uint32_t)(cpu.cpu_ticks[i]-_previousCPU.cpu_ticks[i]);
+            total+=delta;if(i!=CPU_STATE_IDLE)busy+=delta;
+        }
+        if(total)_cpuFraction=WBStatusFraction(busy,total);
+    }else if(!haveCPU)_cpuFraction=NAN;
+    if(haveCPU)_previousCPU=cpu;
+    _haveCPU=haveCPU;
+    _ramFraction=haveRAM?WBStatusFraction(ram,NSProcessInfo.processInfo.physicalMemory):NAN;
+    _ramValue=haveRAM?WBStatusBytes(ram):@"—";
+    if(heat){_temperature=temp;_thermalTitle=title;_thermalValue=heat;}
+    [self setNeedsDisplay:YES];
+}
+-(void)consumeMounts:(NSArray<NSDictionary *> *)mounts {
+    _scanning=NO;_mounts=mounts;
+    NSMutableSet *live=[NSMutableSet set];
+    for(NSDictionary *m in mounts) [live addObject:m[@"path"]];
+    for(NSString *p in _volumes.allKeys)if(![live containsObject:p])[_volumes removeObjectForKey:p];
+    [self setNeedsDisplay:YES];
+    NSUInteger count=mounts.count, start=count?(_diskRefreshOffset%count):0;
+    for(NSUInteger i=0;i<count;i++){
+        NSUInteger index=(start+i)%count;
+        NSDictionary *m=mounts[index];
+        NSString *path=m[@"path"];
+        if([_pendingMounts containsObject:path])continue;
+        if(_pendingMounts.count>=8)break;
+        [_pendingMounts addObject:path];_diskRefreshOffset=index+1;
+        __weak WBStatusView *weakSelf=self;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+            struct statfs st;NSData *idValue=m[@"id"];
+            BOOL ok=statfs(path.fileSystemRepresentation,&st)==0 &&
+                [idValue isEqual:[NSData dataWithBytes:&st.f_fsid length:sizeof(st.f_fsid)]];
+            NSDictionary *capacity=ok?WBStatusDiskData(&st):nil;
+            dispatch_async(dispatch_get_main_queue(),^{[weakSelf consumeDrive:path idValue:idValue capacity:capacity];});
+        });
+    }
+}
+-(void)consumeDrive:(NSString *)path idValue:(NSData *)idValue capacity:(NSDictionary *)capacity {
+    [_pendingMounts removeObject:path];
+    for(NSDictionary *row in _mounts)if([row[@"path"] isEqual:path] && [row[@"id"] isEqual:idValue]){
+        NSDictionary *newValues=capacity?@{@"id":idValue,@"capacity":capacity}:nil;
+        if(newValues && ![newValues isEqual:_volumes[path]]){_volumes[path]=newValues;[self setNeedsDisplay:YES];}
+        break;
+    }
+}
+
+-(void)text:(NSString *)value x:(CGFloat)x y:(CGFloat)y width:(CGFloat)w size:(CGFloat)size weight:(NSFontWeight)weight alignment:(NSTextAlignment)alignment {
+    if(!value.length || w<=0)return;
+    NSMutableParagraphStyle *ps=[NSMutableParagraphStyle new];ps.alignment=alignment;ps.lineBreakMode=NSLineBreakByTruncatingTail;
+    [value drawWithRect:NSMakeRect(x,y,w,16) options:NSStringDrawingUsesLineFragmentOrigin|NSStringDrawingTruncatesLastVisibleLine
+             attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:size weight:weight],NSForegroundColorAttributeName:[NSColor colorWithSRGBRed:.1 green:.15 blue:.26 alpha:1],NSParagraphStyleAttributeName:ps}];
+}
+-(void)row:(NSString *)title value:(NSString *)value fraction:(double)fraction x:(CGFloat)x y:(CGFloat)y width:(CGFloat)w stride:(CGFloat)stride amber:(BOOL)amber disk:(BOOL)disk {
+    CGFloat valueWidth=MIN(w*.52,82);
+    CGFloat font=stride<25?10:12;
+    [self text:title x:x y:y width:w-valueWidth-4 size:font weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
+    [self text:value x:x+w-valueWidth y:y width:valueWidth size:font weight:NSFontWeightMedium alignment:NSTextAlignmentRight];
+    CGFloat barY=y+(stride<25?12:17),barH=stride<25?4:6;
+    [[NSColor colorWithSRGBRed:.49 green:.53 blue:.59 alpha:.8] setFill];
+    NSRectFill(NSMakeRect(x,barY,w,barH));
+    [(disk && isfinite(fraction)?NSColor.whiteColor:
+        [NSColor colorWithSRGBRed:.86 green:.88 blue:.91 alpha:1]) setFill];
+    NSRectFill(NSMakeRect(x+1,barY+1,w-2,barH-2));
+    if(isfinite(fraction) && fraction>0){
+        [amber?[NSColor colorWithSRGBRed:.82 green:.56 blue:.13 alpha:1]:[NSColor colorWithSRGBRed:.27 green:.43 blue:.67 alpha:1] setFill];
+        NSRectFill(NSMakeRect(x+1,barY+1,round((w-2)*fraction),barH-2));
+    }
+}
+-(void)drawRect:(NSRect)dirty {
+    [super drawRect:dirty];
+    [NSGraphicsContext saveGraphicsState];
+    NSAffineTransform *scale=[NSAffineTransform transform];
+    [scale scaleBy:WBStatusScale];
+    [scale concat];
+    [self drawStatusWithHeight:NSHeight(self.bounds)/WBStatusScale available:NSWidth(self.bounds)/WBStatusScale];
+    [NSGraphicsContext restoreGraphicsState];
+}
+-(void)drawStatusWithHeight:(CGFloat)h available:(CGFloat)available {
+    if(available<160 || h<160)return;
+    CGFloat preferred=204,gap=15,w=MIN(preferred,available-8),x=available-w-7;
+    [self text:DL(@"ui.system") x:x y:6 width:w size:11 weight:NSFontWeightSemibold alignment:NSTextAlignmentLeft];
+    [self row:DL(@"ui.cpu") value:isfinite(_cpuFraction)?[NSString localizedStringWithFormat:@"%.0f%%",100*_cpuFraction]:@"—"
+        fraction:_cpuFraction x:x y:26 width:w stride:33 amber:NO disk:NO];
+    [self row:DL(@"ui.available_ram") value:_ramValue fraction:_ramFraction x:x y:59 width:w stride:33 amber:NO disk:NO];
+    [self row:_thermalTitle value:_thermalValue fraction:WBStatusFraction(_temperature,100) x:x y:92 width:w stride:33 amber:YES disk:NO];
+    [[NSColor colorWithSRGBRed:.44 green:.48 blue:.55 alpha:.64] setFill];NSRectFill(NSMakeRect(x,125,w,1));
+    [self text:DL(@"ui.disks_free_space") x:x y:134 width:w size:11 weight:NSFontWeightSemibold alignment:NSTextAlignmentLeft];
+    if(!_mounts.count){[self text:DL(@"ui.no_data") x:x y:153 width:w size:11 weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];return;}
+    // Fit additional disks in columns to the left on shorter screens, no scrolling.
+    WBStatusLayout grid=WBStatusDiskLayout(h,available,_mounts.count);
+    CGFloat stride=grid.stride;
+    NSUInteger cols=grid.columns,perColumn=grid.rows;
+    CGFloat width=MIN(w,floor((available-8-gap*(cols-1))/cols));
+    NSUInteger index=0;
+    for(NSDictionary *m in _mounts){
+        NSUInteger column=index/perColumn,line=index%perColumn;
+        CGFloat sx=available-7-width-column*(width+gap);
+        if(index+1==cols*perColumn && _mounts.count>cols*perColumn){
+            [self text:[NSString localizedStringWithFormat:DL(@"ui.lu_more_disks"),(unsigned long)(_mounts.count-index)]
+                x:sx y:153+line*stride width:width size:10 weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
+            break;
+        }
+        index++;
+        NSDictionary *local=_volumes[m[@"path"]];
+        NSDictionary *capacity=[local[@"id"] isEqual:m[@"id"]]?local[@"capacity"]:m;
+        NSNumber *bytes=capacity[@"bytes"],*total=capacity[@"total"];
+        [self row:m[@"name"] value:total.unsignedLongLongValue?WBStatusBytes(bytes.unsignedLongLongValue):@"—"
+            fraction:WBStatusOccupiedFraction(bytes.doubleValue,total.doubleValue) x:sx y:153+line*stride width:width stride:stride amber:NO disk:YES];
+    }
+}
+@end
+
