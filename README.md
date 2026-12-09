@@ -14,7 +14,9 @@ DrawerLand is at its best on a high-resolution monitor, where there's room for s
 
 The file manager is fast where the waiting usually starts: large folders and network shares. It shows filenames first so you can get to work, then fills in dates and sizes in the background. When you revisit a folder, the cached list appears right away while DrawerLand checks for changes and updates it in the background.
 
-**Copy files from one lister to several destinations with a single command.** Pause and resume a copy, and keep browsing other folders while it runs. Your drawers stay in the same place on the left, and you decide which folder each one opens. You can also pin apps there, including Safari web apps. The whole thing is designed to take as few clicks as possible. When you do have to click, you shouldn't have to aim at a tiny button.
+**Copy files from one lister to several destinations with a single command.** Pause and resume a copy, and keep browsing other folders while it runs. The whole thing is designed to take as few clicks as possible. When you do have to click, you shouldn't have to aim at a tiny button.
+
+**The left sidebar stays put.** Drawers and pinned apps (including Safari web apps) never move or disappear on their own. Click the same spot and you’ll always open the same folder or app, unless you change the shortcut yourself. The only exception is the separate list of network shares, which updates when you mount or unmount one.
 
 Bring up just the windows you need for the task at hand, then click the desktop to put them back underneath. Nothing needs to be minimized.
 
@@ -48,7 +50,9 @@ DrawerLand najlepiej sprawdza się na monitorze o wysokiej rozdzielczości, kied
 
 Menedżer plików jest szybki, szczególnie tam, gdzie zwykle zaczyna się czekanie: w dużych katalogach i na udziałach sieciowych. Najpierw pokazuje nazwy, żeby można było od razu działać. Daty i rozmiary uzupełnia w tle. Kiedy wracasz do katalogu, od razu widzisz zapamiętaną listę, a DrawerLand sprawdza, co się zmieniło, i aktualizuje ją w tle.
 
-**Z jednego okna skopiujesz pliki do kilku katalogów naraz, jednym poleceniem.** Kopiowanie możesz wstrzymać i wznowić, a w trakcie transferu dalej przeglądać inne katalogi. Po lewej masz własne szuflady, które są zawsze w tym samym miejscu i dowolnie je sobie przypisujesz, oraz przypięte programy, również aplikacje z Safari. Całość jest pomyślana tak, żeby klikać jak najmniej, a kiedy już trzeba w coś kliknąć, nie celować w malutki guziczek. Nie musisz już minimalizować okien aplikacji. Wystarczy kliknąć w wolne miejsce na pulpicie, aby wszystkie otwarte apki wpadły pod DrawerLand. A potem z panelu po prawej lub Docka wyciągasz te, których aktualnie potrzebujesz do zadania, nad którym siedzisz.
+**Z jednego okna skopiujesz pliki do kilku katalogów naraz, jednym poleceniem.** Kopiowanie możesz wstrzymać i wznowić, a w trakcie transferu dalej przeglądać inne katalogi. Całość jest pomyślana tak, żeby klikać jak najmniej, a kiedy już trzeba w coś kliknąć, nie celować w malutki guziczek. Nie musisz już minimalizować okien aplikacji. Wystarczy kliknąć w wolne miejsce na pulpicie, aby wszystkie otwarte apki wpadły pod DrawerLand. A potem z panelu po prawej lub Docka wyciągasz te, których aktualnie potrzebujesz do zadania, nad którym siedzisz.
+
+**Lewy panel nie zmienia się sam.** Szuflady i przypięte programy (również aplikacje z Safari) nie przeskakują ani nie znikają. Klikasz w to samo miejsce i zawsze otwierasz ten sam folder albo program, dopóki sam nie zmienisz skrótu. Jedyny wyjątek to osobna lista udziałów sieciowych: aktualizuje się po ich podłączeniu lub odmontowaniu.
 
 To sposób pracy z Amigi i Directory Opusa przeniesiony na Maca: **pliki pod ręką, programy o klik dalej**. To też suma 30 lat codziennej pracy z komputerami i różnymi systemami operacyjnymi. Wybrałem z nich to, co najlepsze, najszybsze i najwygodniejsze.
 
