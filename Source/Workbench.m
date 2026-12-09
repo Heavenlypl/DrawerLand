@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #include <copyfile.h>
+#include <limits.h>
 #include <sys/stat.h>
 #include <sys/mount.h>
 #include <errno.h>
@@ -91,13 +92,61 @@ static NSString *drawerName(NSString *path) {
     if([path.stringByStandardizingPath isEqualToString:cloud.stringByStandardizingPath])return @"iCloud";
     return path.lastPathComponent.length?path.lastPathComponent:path;
 }
+typedef NS_ENUM(NSInteger, WBPreviewAvailability) {
+    WBPreviewLocal, WBPreviewCloudPending, WBPreviewCloudError
+};
+typedef WBPreviewAvailability (^WBPreviewProbe)(NSURL *, NSError **);
+typedef BOOL (^WBPreviewDownload)(NSURL *, NSError **);
+
+static WBPreviewAvailability wbPreviewAvailability(NSURL *url, NSError **err) {
+    // Use a fresh URL: values from the directory listing can predate eviction/download.
+    NSURL *fresh=[NSURL fileURLWithPath:url.path];
+    NSArray *keys=@[NSURLIsUbiquitousItemKey, NSURLUbiquitousItemDownloadingStatusKey, NSURLUbiquitousItemDownloadingErrorKey];
+    NSError *readError=nil;
+    NSDictionary *values=[fresh resourceValuesForKeys:keys error:&readError];
+    if(![values[NSURLIsUbiquitousItemKey] boolValue]){
+        // A metadata failure is actionable for iCloud Drive. Leave ordinary/macOS
+        // network Quick Look handling alone for non-ubiquitous items.
+        if(readError && [url.path hasPrefix:[NSHomeDirectory() stringByAppendingPathComponent:
+            @"Library/Mobile Documents/"]]){ if(err)*err=readError; return WBPreviewCloudError; }
+        return WBPreviewLocal;
+    }
+    NSString *status=values[NSURLUbiquitousItemDownloadingStatusKey];
+    if([status isEqual:NSURLUbiquitousItemDownloadingStatusCurrent] ||
+       [status isEqual:NSURLUbiquitousItemDownloadingStatusDownloaded])return WBPreviewLocal;
+    NSError *failure=values[NSURLUbiquitousItemDownloadingErrorKey];
+    if(failure){ if(err)*err=failure; return WBPreviewCloudError; }
+    return WBPreviewCloudPending;
+}
+
+@interface WBPreviewRequest : NSObject
+@property(atomic) BOOL cancelled;
+@property BOOL started;
+@property BOOL waitingForCloud;
+@property BOOL retrying;
+@property NSTimeInterval retryAcceptedAt;
+@end
+@implementation WBPreviewRequest
+@end
+
 @interface WBPreviewWindow : NSPanel <NSWindowDelegate>
 @property QLPreviewView *nativePreview;
+@property NSView *cloudOverlay;
+@property NSTextField *cloudMessage;
+@property NSButton *cloudRetry;
+@property NSURL *shownURL;
+@property WBPreviewRequest *request;
+@property(copy) WBPreviewProbe probe;
+@property(copy) WBPreviewDownload download;
+@property NSTimeInterval timeout;
+@property NSTimeInterval pollInterval;
 @property NSArray<NSURL *> *files;
 @property NSUInteger currentIndex;
 @property(copy) NSURL *(^stepFile)(NSInteger);
 @property(weak) NSTableView *originTable;
+-(void)configurePreview:(QLPreviewView *)view;
 -(void)showURL:(NSURL *)url;
+-(void)scheduleCloudProbe:(NSURL *)url request:(WBPreviewRequest *)request;
 -(void)showFileAt:(NSUInteger)i;
 @end
 @implementation WBPreviewWindow
@@ -108,18 +157,143 @@ static NSString *drawerName(NSString *path) {
     NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
     [d setDouble:size.width forKey:@"PreviewWidth"]; [d setDouble:size.height forKey:@"PreviewHeight"];
 }
--(void)showURL:(NSURL *)url {
-    if(!url)return;
-    self.title=url.lastPathComponent ?: DL(@"ui.quick_look");
-    self.nativePreview.previewItem=(id<QLPreviewItem>)url;
+-(void)configurePreview:(QLPreviewView *)view {
+    NSView *surface=[[NSView alloc] initWithFrame:self.contentView.bounds];
+    view.frame=surface.bounds;
+    view.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+    [surface addSubview:view]; self.nativePreview=view;
+    NSView *overlay=[[NSView alloc] initWithFrame:surface.bounds];
+    overlay.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
+    overlay.hidden=YES;
+    [surface addSubview:overlay]; self.cloudOverlay=overlay;
+    NSTextField *message=[NSTextField wrappingLabelWithString:@""];
+    message.alignment=NSTextAlignmentCenter;
+    message.font=[NSFont systemFontOfSize:15 weight:NSFontWeightMedium];
+    NSButton *retry=[NSButton buttonWithTitle:DL(@"ui.preview_cloud_retry") target:self action:@selector(retryCloudPreview:)];
+    self.cloudMessage=message; self.cloudRetry=retry;
+    NSStackView *stack=[NSStackView stackViewWithViews:@[message,retry]];
+    stack.orientation=NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment=NSLayoutAttributeCenterX; stack.spacing=14;
+    stack.translatesAutoresizingMaskIntoConstraints=NO; [overlay addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [stack.widthAnchor constraintLessThanOrEqualToConstant:470],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:20],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-20],
+        [message.widthAnchor constraintEqualToAnchor:stack.widthAnchor]
+    ]];
+    self.contentView=surface;
 }
+-(void)stopPreviewRequest {
+    self.request.cancelled=YES;
+    self.request=nil;
+}
+-(void)presentCloudStatus:(NSString *)status error:(NSError *)error retry:(BOOL)retry {
+    self.nativePreview.previewItem=nil;
+    self.nativePreview.hidden=YES;
+    self.cloudMessage.stringValue=error.localizedDescription.length ?
+        [NSString stringWithFormat:@"%@\n%@",status,error.localizedDescription] : status;
+    self.cloudRetry.hidden=!retry;
+    self.cloudOverlay.hidden=NO;
+}
+-(void)probeURL:(NSURL *)url request:(WBPreviewRequest *)request {
+    WBPreviewProbe probe=self.probe;
+    WBPreviewDownload download=self.download;
+    __weak WBPreviewWindow *weakSelf=self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        if(request.cancelled)return;
+        NSError *probeError=nil;
+        WBPreviewAvailability state=probe?probe(url,&probeError):wbPreviewAvailability(url,&probeError);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            WBPreviewWindow *panel=weakSelf;
+            if(!panel || panel.request!=request || request.cancelled)return;
+            if(state==WBPreviewLocal){
+                [panel stopPreviewRequest];
+                panel.cloudOverlay.hidden=YES;
+                panel.nativePreview.hidden=NO;
+                panel.nativePreview.previewItem=(id<QLPreviewItem>)url;
+                return;
+            }
+            if(state==WBPreviewCloudError && request.retryAcceptedAt>0 &&
+               NSProcessInfo.processInfo.systemUptime-request.retryAcceptedAt<2){
+                [panel scheduleCloudProbe:url request:request]; return;
+            }
+            if(state==WBPreviewCloudError && (!request.retrying || request.started)){
+                [panel stopPreviewRequest];
+                [panel presentCloudStatus:DL(@"ui.preview_cloud_failure") error:probeError retry:YES]; return;
+            }
+            request.waitingForCloud=YES;
+            if(!request.started){
+                request.started=YES;
+                [panel presentCloudStatus:DL(@"ui.preview_cloud_downloading") error:nil retry:NO];
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+                    if(request.cancelled)return;
+                    NSError *error=nil;
+                    BOOL accepted=download?download(url,&error):
+                        [NSFileManager.defaultManager startDownloadingUbiquitousItemAtURL:url error:&error];
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        WBPreviewWindow *owner=weakSelf;
+                        if(!owner || owner.request!=request || request.cancelled)return;
+                        if(!accepted){
+                            [owner stopPreviewRequest];
+                            [owner presentCloudStatus:DL(@"ui.preview_cloud_failure") error:error retry:YES]; return;
+                        }
+                        // File Provider may retain the prior error briefly after a retry.
+                        if(request.retrying)request.retryAcceptedAt=NSProcessInfo.processInfo.systemUptime;
+                        [owner scheduleCloudProbe:url request:request];
+                    });
+                });
+            } else [panel scheduleCloudProbe:url request:request];
+        });
+    });
+}
+-(void)scheduleCloudProbe:(NSURL *)url request:(WBPreviewRequest *)request {
+    NSTimeInterval interval=self.pollInterval>0?self.pollInterval:0.6;
+    __weak WBPreviewWindow *weakSelf=self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(interval*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+        WBPreviewWindow *panel=weakSelf;
+        if(panel && panel.request==request && !request.cancelled)[panel probeURL:url request:request];
+    });
+}
+-(void)beginPreviewURL:(NSURL *)url retrying:(BOOL)retrying {
+    if(!url)return;
+    [self stopPreviewRequest];
+    self.shownURL=url;
+    self.title=url.lastPathComponent ?: DL(@"ui.quick_look");
+    self.nativePreview.previewItem=nil;
+    self.nativePreview.hidden=YES;
+    self.cloudOverlay.hidden=YES;
+    WBPreviewRequest *request=[WBPreviewRequest new];
+    request.retrying=retrying; self.request=request;
+    if(retrying)[self presentCloudStatus:DL(@"ui.preview_cloud_downloading") error:nil retry:NO];
+    [self probeURL:url request:request];
+    NSTimeInterval timeout=self.timeout>0?self.timeout:30;
+    __weak WBPreviewWindow *weakSelf=self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(timeout*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+        WBPreviewWindow *panel=weakSelf;
+        if(!panel || panel.request!=request || request.cancelled)return;
+        [panel stopPreviewRequest];
+        [panel presentCloudStatus:DL(request.waitingForCloud || request.retrying ?
+            @"ui.preview_cloud_timeout" : @"ui.preview_item_timeout") error:nil retry:YES];
+    });
+}
+-(void)showURL:(NSURL *)url { [self beginPreviewURL:url retrying:NO]; }
+-(void)retryCloudPreview:(id)sender { [self beginPreviewURL:self.shownURL retrying:YES]; }
 -(void)showFileAt:(NSUInteger)i {
     if(i>=self.files.count)return;
     self.currentIndex=i; [self showURL:self.files[i]];
 }
 -(void)windowWillClose:(NSNotification *)note {
+    [self stopPreviewRequest];
+    self.shownURL=nil;
+    self.nativePreview.previewItem=nil;
     NSTableView *table=self.originTable;
     if(table.window && table.superview)[table.window makeFirstResponder:table];
+}
+-(void)windowDidResignKey:(NSNotification *)note {
+    // Leaving the preview cancels its pending UI request, not the system download.
+    if(self.request){ [self stopPreviewRequest]; self.shownURL=nil; [self close]; }
 }
 -(void)keyDown:(NSEvent *)e {
     if(!(e.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagControl|NSEventModifierFlagOption))){
@@ -142,10 +316,28 @@ static NSString *drawerName(NSString *path) {
 }
 @end
 static WBPreviewWindow *currentWBPreview;
+static void wbClosePreviewForTable(NSTableView *table) {
+    if(currentWBPreview.originTable==table){ [currentWBPreview close]; currentWBPreview=nil; }
+}
+
+@interface WBPathField : NSTextField
+@end
+@implementation WBPathField
+-(void)mouseDown:(NSEvent *)event {
+    // Let subsequent clicks reach the real field editor for caret placement and selection.
+    if(self.editable && self.enabled && !self.currentEditor && event.clickCount==1){
+        [self selectText:nil];
+        NSText *editor=self.currentEditor;
+        if(editor){[editor setSelectedRange:NSMakeRange(0,editor.string.length)];return;}
+    }
+    [super mouseDown:event];
+}
+@end
 
 @interface WorkTable : NSTableView
 @property(copy) void (^activate)(void);
 @property(copy) BOOL (^findKey)(NSEvent *);
+@property(copy) BOOL (^trashKey)(BOOL repeated);
 @property(copy) NSArray<NSURL *> *(^previewFiles)(void);
 @property(copy) NSURL *(^stepPreview)(NSInteger);
 -(void)togglePreview:(id)sender;
@@ -165,6 +357,13 @@ static WBPreviewWindow *currentWBPreview;
 -(void)cut:(id)sender { if(self.cutFiles)self.cutFiles(); }
 -(void)keyDown:(NSEvent *)e {
     if(self.findKey && self.findKey(e))return;
+    NSEventModifierFlags deleteMods=e.modifierFlags &
+        (NSEventModifierFlagCommand|NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagShift);
+    NSString *unmodified=e.charactersIgnoringModifiers;
+    BOOL isForwardDelete=e.keyCode==117 || (unmodified.length==1 && [unmodified characterAtIndex:0]==NSDeleteFunctionKey);
+    BOOL isTrash=(isForwardDelete && deleteMods==0) ||
+                 (e.keyCode==51 && deleteMods==NSEventModifierFlagCommand);
+    if(isTrash && self.trashKey && self.trashKey(e.isARepeat))return;
     if(e.keyCode==49 && !(e.modifierFlags & (NSEventModifierFlagCommand|NSEventModifierFlagControl|NSEventModifierFlagOption|NSEventModifierFlagShift))){
         [self togglePreview:nil]; return;
     }
@@ -188,8 +387,7 @@ static WBPreviewWindow *currentWBPreview;
     panel.collectionBehavior=NSWindowCollectionBehaviorFullScreenAuxiliary;
     QLPreviewView *view=[[QLPreviewView alloc] initWithFrame:panel.contentView.bounds style:QLPreviewViewStyleNormal];
     view.autostarts=NO; view.shouldCloseWithWindow=YES;
-    view.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
-    panel.nativePreview=view; panel.files=files; panel.contentView=view;
+    [panel configurePreview:view]; panel.files=files;
     panel.stepFile=self.stepPreview; panel.originTable=self;
     if(self.window.effectiveAppearance)panel.appearance=self.window.effectiveAppearance;
     currentWBPreview=panel;
@@ -201,7 +399,9 @@ static WBPreviewWindow *currentWBPreview;
 
 static const CGFloat dockTop=9, dockRailWidth=158, dockReserve=174;
 static const CGFloat dockRowHeight=42*1.1+3, dockIconSize=32*1.1, dockLabelSize=11*1.1;
-@interface CloseGadget : NSButton
+#import "ListerToolbar.inc"
+
+@interface CloseGadget : WBToolbarHoverButton
 @end
 @implementation CloseGadget
 -(void)resetCursorRects { [super resetCursorRects]; [self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor]; }
@@ -234,11 +434,24 @@ static const CGFloat dockRowHeight=42*1.1+3, dockIconSize=32*1.1, dockLabelSize=
 }
 @end
 
+typedef NS_ENUM(NSInteger, WBMagneticYEdge) {
+    WBMagneticYNone, WBMagneticYBottom, WBMagneticYTop
+};
+@interface WBMagneticDrag : NSObject
+@property(weak) DrawerPane *sidePane;
+@property BOOL movingPaneIsLeft;
+@property WBMagneticYEdge yEdge;
+@property CGFloat previousRawY;
+@end
+@implementation WBMagneticDrag
+@end
+
 @interface DrawerGrip : NSView
 @property(weak) DrawerPane *pane;
 @property NSPoint start;
 @property NSRect original;
 @property BOOL resizing;
+@property(strong) WBMagneticDrag *magneticDrag;
 @end
 static NSRect wbMagneticFrame(NSRect f,NSView *pane) {
     CGFloat closestX=9,closestY=9,dx=0,dy=0;
@@ -262,6 +475,85 @@ static NSRect wbMagneticFrame(NSRect f,NSView *pane) {
     }
     return NSOffsetRect(f,dx,dy);
 }
+
+// Work from unsnapped pointer coordinates. Once engaged, larger release
+// bands keep the side and alignment from flickering during a slow drag.
+static CGFloat wbVerticalOverlap(NSRect a,NSRect b) {
+    return MIN(NSMaxY(a),NSMaxY(b))-MAX(NSMinY(a),NSMinY(b));
+}
+static CGFloat wbAlignedY(WBMagneticYEdge edge,NSRect moving,NSRect other) {
+    return edge==WBMagneticYTop?NSMaxY(other)-NSHeight(moving):NSMinY(other);
+}
+static CGFloat wbSideX(BOOL movingIsLeft,NSRect moving,NSRect other) {
+    return movingIsLeft?NSMinX(other)-NSWidth(moving):NSMaxX(other);
+}
+static BOOL wbCanSnapToPane(DrawerPane *pane,NSView *other) {
+    return other!=pane && [other isKindOfClass:DrawerPane.class] && other.superview==pane.superview &&
+        !other.hidden && !((DrawerPane *)other).zoomed;
+}
+// Return the fraction of this pointer step at which the edge's attraction
+// band was first entered, rather than choosing whichever edge is closest at
+// the end of the step (both may be close for similarly sized listers).
+static CGFloat wbAlignmentEntry(CGFloat from,CGFloat to,CGFloat edge,CGFloat engage) {
+    if(fabs(from-edge)<engage)return 0;
+    if(to>from && from<=edge-engage && to>edge-engage)return (edge-engage-from)/(to-from);
+    if(to<from && from>=edge+engage && to<edge+engage)return (edge+engage-from)/(to-from);
+    return CGFLOAT_MAX;
+}
+static NSRect wbDragMagneticFrame(NSRect raw,DrawerPane *pane,WBMagneticDrag *drag) {
+    const CGFloat engage=9,release=15;
+    CGFloat previousY=drag.previousRawY;
+    drag.previousRawY=NSMinY(raw);
+    if(!pane.superview)return raw;
+    NSRect available=pane.superview.bounds;
+    CGFloat maxX=NSWidth(available)-dockReserve-NSWidth(raw);
+    DrawerPane *side=drag.sidePane;
+    BOOL isLeft=drag.movingPaneIsLeft;
+    CGFloat snappedX=wbSideX(isLeft,raw,side?side.frame:NSZeroRect);
+    if(!wbCanSnapToPane(pane,side) || snappedX<184 || snappedX>maxX ||
+        fabs(NSMinX(raw)-snappedX)>release || wbVerticalOverlap(raw,side.frame)<16) {
+        side=nil;
+        drag.yEdge=WBMagneticYNone;
+        CGFloat closest=engage;
+        for(NSView *view in pane.superview.subviews) {
+            if(!wbCanSnapToPane(pane,view) || wbVerticalOverlap(raw,view.frame)<20)continue;
+            for(NSUInteger i=0;i<2;i++) {
+                CGFloat x=wbSideX(i!=0,raw,view.frame);
+                CGFloat distance=fabs(x-NSMinX(raw));
+                if(x>=184 && x<=maxX && distance<closest) {
+                    closest=distance; side=(DrawerPane *)view; isLeft=i!=0; snappedX=x;
+                }
+            }
+        }
+        drag.sidePane=side;
+        drag.movingPaneIsLeft=isLeft;
+    }
+    NSRect result=wbMagneticFrame(raw,pane);
+    if(!side)return result;
+    result.origin.x=snappedX;
+    NSRect other=side.frame;
+    CGFloat minY=MAX(dockTop,pane.safeBottom),maxY=MAX(320,NSHeight(available)-52)-NSHeight(raw);
+    WBMagneticYEdge edge=drag.yEdge;
+    if(edge!=WBMagneticYNone) {
+        CGFloat y=wbAlignedY(edge,raw,other);
+        if(y>=minY && y<=maxY && fabs(y-NSMinY(raw))<=release) {
+            result.origin.y=y;
+            return result;
+        }
+    }
+    drag.yEdge=WBMagneticYNone;
+    CGFloat firstEntry=CGFLOAT_MAX,nearest=CGFLOAT_MAX;
+    for(WBMagneticYEdge candidate=WBMagneticYBottom;candidate<=WBMagneticYTop;candidate++) {
+        CGFloat y=wbAlignedY(candidate,raw,other),distance=fabs(y-NSMinY(raw));
+        if(y<minY || y>maxY || distance>release)continue;
+        CGFloat entry=wbAlignmentEntry(previousY,NSMinY(raw),y,engage);
+        if(entry==CGFLOAT_MAX)continue;
+        if(entry<firstEntry || (entry==firstEntry && distance<nearest)) {
+            firstEntry=entry; nearest=distance; drag.yEdge=candidate; result.origin.y=y;
+        }
+    }
+    return result;
+}
 @implementation DrawerGrip
 -(NSView *)hitTest:(NSPoint)p {
     NSView *hit=[super hitTest:p]; return [hit isKindOfClass:NSButton.class]?hit:(hit?self:nil);
@@ -277,15 +569,24 @@ static NSRect wbMagneticFrame(NSRect f,NSView *pane) {
 }
 -(BOOL)mouseDownCanMoveWindow { return NO; }
 -(void)mouseDown:(NSEvent *)e {
+    self.magneticDrag=nil;
     if(!self.resizing && e.clickCount==2){ [self.pane toggleZoom]; return; }
     self.start=e.locationInWindow; self.original=self.pane.frame;
 }
+-(void)mouseUp:(NSEvent *)e { self.magneticDrag=nil; }
 -(void)mouseDragged:(NSEvent *)e {
     if(self.pane.zoomed)return;
     NSPoint p=e.locationInWindow; NSRect f=self.original;
     CGFloat dx=p.x-self.start.x,dy=p.y-self.start.y;
     if(self.resizing) { f.size.width=MAX(520,f.size.width+dx); f.size.height=MAX(260,f.size.height-dy); f.origin.y=NSMaxY(self.original)-f.size.height; }
-    else { f.origin.x+=dx; f.origin.y+=dy; f=wbMagneticFrame(f,self.pane); }
+    else {
+        if(!self.magneticDrag) {
+            self.magneticDrag=[WBMagneticDrag new];
+            self.magneticDrag.previousRawY=NSMinY(self.original);
+        }
+        f.origin.x+=dx; f.origin.y+=dy;
+        f=wbDragMagneticFrame(f,self.pane,self.magneticDrag);
+    }
     self.pane.frame=f; [self.pane constrain];
 }
 @end
@@ -325,7 +626,7 @@ typedef NS_OPTIONS(NSUInteger, DrawerEdge) { EdgeLeft=1, EdgeRight=2, EdgeBottom
 @interface WBWindow : NSWindow
 @property BOOL underDock;
 @property(copy) void (^clickedPane)(DrawerPane *);
-@property(copy) BOOL (^mouseBack)(DrawerPane *);
+@property(copy) BOOL (^mouseNavigate)(DrawerPane *pane,BOOL forward);
 @end
 @implementation WBWindow
 -(BOOL)canBecomeKeyWindow { return YES; }
@@ -335,13 +636,13 @@ typedef NS_OPTIONS(NSUInteger, DrawerEdge) { EdgeLeft=1, EdgeRight=2, EdgeBottom
     return [super constrainFrameRect:frame toScreen:screen];
 }
 -(void)sendEvent:(NSEvent *)e {
-    BOOL back=e.type==NSEventTypeOtherMouseDown && e.buttonNumber==3;
-    if(back || e.type==NSEventTypeLeftMouseDown || e.type==NSEventTypeRightMouseDown) {
+    BOOL historyMouse=e.type==NSEventTypeOtherMouseDown && (e.buttonNumber==3 || e.buttonNumber==4);
+    if(historyMouse || e.type==NSEventTypeLeftMouseDown || e.type==NSEventTypeRightMouseDown) {
         NSView *hit=[self.contentView hitTest:[self.contentView convertPoint:e.locationInWindow fromView:nil]];
         DrawerPane *pane=nil;
         for(NSView *v=hit;v;v=v.superview) if([v isKindOfClass:DrawerPane.class]){pane=(DrawerPane *)v;break;}
-        if(back && self.mouseBack && self.mouseBack(pane))return;
-        if(!back && pane && self.clickedPane)self.clickedPane(pane);
+        if(historyMouse && self.mouseNavigate && self.mouseNavigate(pane,e.buttonNumber==4))return;
+        if(!historyMouse && pane && self.clickedPane)self.clickedPane(pane);
     }
     [super sendEvent:e];
 }
@@ -459,17 +760,21 @@ static NSArray<NSURL *> *fileURLs(NSPasteboard *pb) {
 static NSInteger cutChange=-1;
 static NSArray<NSURL *> *cutItems;
 static NSUInteger activeFileJobs;
+#import "TransferProgress.inc"
+
 @interface WBCopyJob : NSObject
 @property NSCondition *gate;
 @property(atomic) BOOL paused,cancelled;
 @property(copy) void (^cloudWaiting)(BOOL);
 @property unsigned long long bytes;
 @property unsigned long long lastCopied;
-@property unsigned long long itemTotal;
+// Worker queue owns these counters; main gets a value snapshot in -report:.
+@property WBTransferProgress transfer;
+@property BOOL discardedStaging;
 @property NSUInteger completed;
 @property NSUInteger total;
 @property CFTimeInterval lastReport;
-@property(copy) void (^progress)(NSUInteger,NSUInteger,unsigned long long,unsigned long long);
+@property(copy) void (^progress)(WBTransferProgress);
 @property(copy) void (^pausedAtBoundary)(void);
 -(void)waitIfPaused;
 -(BOOL)togglePause;
@@ -495,11 +800,85 @@ static NSUInteger activeFileJobs;
     CFTimeInterval now=CACurrentMediaTime();
     if(!self.progress || (!force && now-self.lastReport<.1))return;
     self.lastReport=now;
-    NSUInteger done=self.completed,total=self.total;
-    unsigned long long bytes=self.bytes,expected=self.itemTotal;
-    dispatch_async(dispatch_get_main_queue(),^{ if(self.progress)self.progress(done,total,bytes,expected); });
+    WBTransferProgress snapshot=self.transfer;
+    snapshot.done=self.completed; snapshot.total=self.total; snapshot.written=self.bytes;
+    dispatch_async(dispatch_get_main_queue(),^{ if(self.progress)self.progress(snapshot); });
 }
 @end
+
+static WBTransferSize wbTransferEntrySize(NSURL *url, BOOL *isDirectory) {
+    struct stat st;
+    if(lstat(url.fileSystemRepresentation,&st))return (WBTransferSize){0,0,NO};
+    BOOL folder=S_ISDIR(st.st_mode);
+    if(isDirectory)*isDirectory=folder;
+    if(folder)return (WBTransferSize){0,0,YES};
+    if(S_ISLNK(st.st_mode))return (WBTransferSize){0,1,YES}; // copy the link, never its target
+    if(!S_ISREG(st.st_mode) || st.st_size<0)return (WBTransferSize){0,0,NO};
+    if([url.lastPathComponent hasPrefix:@"."] && [url.pathExtension isEqualToString:@"icloud"]) {
+        // Old-style iCloud placeholder. No content reads or download triggers to count it.
+        return (WBTransferSize){0,1,NO};
+    }
+    return (WBTransferSize){(unsigned long long)st.st_size,1,YES};
+}
+
+static WBTransferSize wbTransferMeasure(NSURL *url,WBCopyJob *job) {
+    BOOL dir=NO;
+    WBTransferSize result=wbTransferEntrySize(url,&dir);
+    if(!dir || !result.known)return result;
+    __block BOOL readError=NO;
+    // Include dotfiles and descendants of package directories, as recursive copyfile does.
+    NSDirectoryEnumerator<NSURL *> *entries=[NSFileManager.defaultManager enumeratorAtURL:url
+        includingPropertiesForKeys:@[] options:0 errorHandler:^BOOL(NSURL *failedURL,NSError *error){
+            readError=YES; return !job.cancelled;
+        }];
+    if(!entries)return (WBTransferSize){0,0,NO};
+    for(NSURL *child in entries) @autoreleasepool {
+        if(job.cancelled || job.paused)[job waitIfPaused];
+        if(job.cancelled)return (WBTransferSize){0,0,NO};
+        WBTransferSize entry=wbTransferEntrySize(child,NULL);
+        BOOL bytesOK=wbAddTransferAmount(&result.bytes,entry.bytes);
+        BOOL filesOK=wbAddTransferAmount(&result.files,entry.files);
+        result.known=result.known && entry.known && bytesOK && filesOK;
+    }
+    result.known=result.known && !readError;
+    return result;
+}
+
+static NSDictionary<NSURL *,NSValue *> *wbBuildTransferPlan(NSArray<NSURL *> *sources,NSUInteger targets,WBCopyJob *job) {
+    NSMutableDictionary *sizes=[NSMutableDictionary dictionary];
+    WBTransferProgress p=job.transfer;
+    p.known=targets>0;
+    for(NSURL *url in sources) {
+        [job waitIfPaused];
+        if(job.cancelled)break;
+        WBTransferSize size=wbTransferMeasure(url,job);
+        sizes[url]=[NSValue valueWithBytes:&size objCType:@encode(WBTransferSize)];
+        if(!size.known || !wbAddTransferAmount(&p.planned,size.bytes) || !wbAddTransferAmount(&p.filesTotal,size.files))
+            p.known=NO;
+    }
+    if(!targets || p.planned>ULLONG_MAX/targets || p.filesTotal>ULLONG_MAX/targets) p.known=NO;
+    else {p.planned*=targets; p.filesTotal*=targets;}
+    p.counting=NO;
+    job.transfer=p;
+    return sizes;
+}
+
+static void wbTransferResolved(WBCopyJob *job, NSInteger outcome,NSValue *sizeValue) {
+    WBTransferProgress p=job.transfer;
+    p.finalizing=NO;
+    if(outcome==1) {
+        p.succeeded++;
+        if(!p.moving && sizeValue) {
+            WBTransferSize size;
+            [sizeValue getValue:&size size:sizeof(size)];
+            wbAddTransferAmount(&p.filesDone,size.files);
+        }
+    } else if(outcome>1) p.skipped++;
+    else if(!job.cancelled) p.failed++;
+    job.transfer=p;
+    if(!job.cancelled || outcome==1)job.completed++;
+    [job report:YES];
+}
 
 static int wbCopyStatus(int what,int stage,copyfile_state_t state,const char *src,const char *dst,void *context) {
     WBCopyJob *job=(__bridge WBCopyJob *)context;
@@ -513,7 +892,10 @@ static int wbCopyStatus(int what,int stage,copyfile_state_t state,const char *sr
         off_t n=0;
         if(!copyfile_state_get(state,COPYFILE_STATE_COPIED,&n) && n>=0) {
             unsigned long long bytes=(unsigned long long)n;
-            if(bytes>=job.lastCopied)job.bytes+=bytes-job.lastCopied;
+            if(bytes>=job.lastCopied){
+                unsigned long long sum=job.bytes;
+                if(wbAddTransferAmount(&sum,bytes-job.lastCopied))job.bytes=sum;
+            }
             job.lastCopied=bytes;
         }
         [job report:NO];
@@ -728,10 +1110,20 @@ static NSURL *copyOneWithDecision(NSURL *src,NSURL *target,WBCopyJob *job,const 
         int rc=copyfile(src.fileSystemRepresentation,staged.fileSystemRepresentation,state,flags);
         int failure=errno;
         copyfile_state_free(state);
-        if(rc==0) { [job waitIfPaused]; if(!job.cancelled)result=publishFile(staged,src,target,stage,replace,NO,err); else if(err)*err=copyError(DL(@"ui.cancelled")); }
+        if(rc==0) {
+            [job waitIfPaused];
+            if(!job.cancelled) {
+                WBTransferProgress progress=job.transfer; progress.finalizing=YES; job.transfer=progress;
+                [job report:YES];
+                result=publishFile(staged,src,target,stage,replace,NO,err);
+            } else if(err)*err=copyError(DL(@"ui.cancelled"));
+        }
         else if(err)*err=[NSError errorWithDomain:NSPOSIXErrorDomain code:failure?:EIO userInfo:nil];
     } else if(err)*err=copyError(DL(@"ui.couldn_t_start_copying"));
-    if(!wbFileExists([stage URLByAppendingPathComponent:wbRollbackName]))[NSFileManager.defaultManager removeItemAtURL:stage error:nil];
+    if(!wbFileExists([stage URLByAppendingPathComponent:wbRollbackName])){
+        BOOL removed=[NSFileManager.defaultManager removeItemAtURL:stage error:nil];
+        if(job.cancelled && !result && removed)job.discardedStaging=YES;
+    }
     return result;
 }
 static NSURL *__attribute__((unused)) copyOne(NSURL *src,NSURL *target,NSError **err) {
@@ -850,12 +1242,9 @@ static NSString *wbDeleteNames(NSArray<NSDictionary *> *records) {
     return records.count>names.count?
         [listed stringByAppendingFormat:DL(@"ui.and_lu_more"),(unsigned long)(records.count-names.count)]:listed;
 }
-@interface WBActionButton : NSButton
+@interface WBActionButton : WBToolbarHoverButton
 @property SEL secondaryAction;
 @property BOOL launcher;
-@property(copy) NSString *hoverTitle;
-@property NSTrackingArea *hoverArea;
-@property NSTextField *hoverLabel;
 @end
 @implementation WBActionButton
 -(BOOL)acceptsFirstMouse:(NSEvent *)event { return self.launcher || [super acceptsFirstMouse:event]; }
@@ -871,28 +1260,7 @@ static NSString *wbDeleteNames(NSArray<NSDictionary *> *records) {
     if(self.enabled && self.secondaryAction) [NSApp sendAction:self.secondaryAction to:self.target from:self];
     else [super rightMouseDown:e];
 }
--(void)updateTrackingAreas {
-    [super updateTrackingAreas];
-    if(self.hoverArea)[self removeTrackingArea:self.hoverArea];
-    if(self.hoverTitle.length){
-        self.hoverArea=[[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveInKeyWindow|NSTrackingInVisibleRect owner:self userInfo:nil];
-        [self addTrackingArea:self.hoverArea];
-    }
-}
--(void)mouseEntered:(NSEvent *)e {
-    if(!self.hoverTitle.length || !self.superview)return;
-    NSView *host=self.enclosingScrollView.superview ?: self.superview.superview ?: self.superview;
-    NSPoint pos=[host convertPoint:e.locationInWindow fromView:nil];
-    CGFloat width=MIN(NSWidth(host.bounds)-12,ceil([self.hoverTitle sizeWithAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:11 weight:NSFontWeightSemibold]}].width)+18);
-    CGFloat y=host.isFlipped?pos.y+15:pos.y-36;
-    y=MAX(4,MIN(y,NSHeight(host.bounds)-25));
-    self.hoverLabel=label(self.hoverTitle,11,NSFontWeightSemibold,NSColor.whiteColor,NSMakeRect(MAX(6,MIN(pos.x-7,NSWidth(host.bounds)-width-6)),y,width,21));
-    self.hoverLabel.alignment=NSTextAlignmentCenter; paint(self.hoverLabel,rgb(40,49,68),NO);
-    [host addSubview:self.hoverLabel positioned:NSWindowAbove relativeTo:nil];
-}
--(void)clearHover { [self.hoverLabel removeFromSuperview]; self.hoverLabel=nil; }
--(void)mouseExited:(NSEvent *)e { [self clearHover]; }
--(void)viewWillMoveToSuperview:(NSView *)v { if(!v)[self clearHover]; [super viewWillMoveToSuperview:v]; }
+
 @end
 
 static NSPasteboardType const wbPinnedPasteboardType=@"local.filelister.community.pinned-program";
@@ -1033,7 +1401,7 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     return [lhs.absoluteString isEqualToString:rhs.absoluteString];
 }
 
-@interface WBNavigationButton : NSButton <NSDraggingDestination>
+@interface WBNavigationButton : WBToolbarHoverButton <NSDraggingDestination>
 @property BOOL consideredHover;
 @end
 @implementation WBNavigationButton
@@ -1107,7 +1475,8 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 @property(copy) void (^didCopyItems)(NSURL *,NSArray<NSURL *> *);
 @property WBCopyJob *transferJob;
 @property NSView *transferStrip;
-@property NSProgressIndicator *transferProgress;
+@property WBSegmentedProgress *transferProgress;
+@property NSTextField *transferAmounts,*transferCounts;
 @property NSButton *pauseButton,*cancelCopyButton;
 @property BOOL copyMoving;
 @property WBFileDecision *fileDecision;
@@ -1136,6 +1505,8 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 -(void)reload:(id)sender;
 -(void)chooseWork:(id)sender;
 -(void)goBack:(id)sender;
+-(void)goForward:(id)sender;
+-(void)goUp:(id)sender;
 -(void)focusPath:(id)sender;
 -(void)submitPath:(id)sender;
 -(NSString *)copyablePath;
@@ -1149,6 +1520,11 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 @property NSButton *roleButton;
 @property NSScrollView *driveStrip;
 @property NSButton *roleCopyButton,*roleMoveButton;
+@property WBToolbarHoverButton *folderCreateButton;
+@property BOOL newFolderBusy;
+-(BOOL)canCreateNewFolder;
+-(void)clearListerTooltipViews;
+-(void)showNewFolderPrompt:(id)sender;
 @property NSArray<NSDictionary *> *shareShortcuts;
 @property BOOL targetRole,sortDescending;
 @property(copy) void (^requestTransfer)(BOOL moving);
@@ -1159,7 +1535,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 @property DrawerGrip *titleGrip;
 -(void)setActiveAppearance:(BOOL)active;
 @property NSButton *backButton,*upButton;
-@property NSMutableArray<WBListerVisit *> *history;
+@property NSMutableArray<WBListerVisit *> *history,*forwardHistory;
 @property NSView *missingTargetHint;
 -(WBListerPosition *)captureListerPosition;
 -(void)restoreListerPosition:(WBListerPosition *)position;
@@ -1221,18 +1597,22 @@ static NSString *wbListerRowID(NSDictionary *entry) {
         b.bezelStyle=NSBezelStyleRegularSquare; b.imagePosition=NSImageOnly;
         b.image=[[NSImage imageWithSystemSymbolName:i?@"externaldrive.connected.to.line.below.fill":@"apple.logo" accessibilityDescription:nil]
                  imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:16*wbToolScale weight:NSFontWeightMedium]];
-        b.hoverTitle=row[@"name"]; [b setAccessibilityLabel:b.hoverTitle]; b.tag=i?0:-1; b.identifier=[row[@"url"] path];
+        wbSetListerHint(b,self.pane,row[@"name"],wbListerDriveHintsKey); b.tag=i?0:-1; b.identifier=[row[@"url"] path];
     }];
     for(WBActionButton *old in self.driveStrip.documentView.subviews) if([old isKindOfClass:WBActionButton.class])[old clearHover];
     self.driveStrip.documentView=doc; [self fitDriveStrip:nil];
 }
 -(void)layoutTransferTools:(NSNotification *)note {
     CGFloat width=NSWidth(self.pane.bounds),start=12+4*41*wbToolScale;
-    CGFloat button=MIN(70,MAX(49,floor((width-start-59)/2)));
-    NSRect f=self.roleCopyButton.frame; f.size.width=button; self.roleCopyButton.frame=f;
-    f=self.roleMoveButton.frame; f.origin.x=start+button+3; f.size.width=button; self.roleMoveButton.frame=f;
-    self.roleCopyButton.font=self.roleMoveButton.font=[NSFont systemFontOfSize:button<65?11:13 weight:NSFontWeightMedium];
-    f=self.driveStrip.frame; f.origin.x=start+2*button+8; f.size.width=MAX(1,width-7-f.origin.x); self.driveStrip.frame=f;
+    CGFloat toolH=36*wbToolScale, gap=3;
+    CGFloat button=MIN(toolH,MAX(24,floor((width-start-7-3*gap-toolH)/3)));
+    NSArray<NSButton *> *actions=@[self.roleCopyButton,self.roleMoveButton,self.folderCreateButton];
+    for(NSUInteger i=0;i<actions.count;i++){
+        NSRect f=actions[i].frame;
+        f.origin.x=start+i*(button+gap); f.size.width=button; actions[i].frame=f;
+    }
+    NSRect f=self.driveStrip.frame;
+    f.origin.x=start+3*(button+gap); f.size.width=MAX(1,width-7-f.origin.x); self.driveStrip.frame=f;
 }
 -(void)fitDriveStrip:(id)sender {
     NSView *doc=self.driveStrip.documentView;
@@ -1241,9 +1621,9 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     [self.driveStrip.contentView scrollToPoint:NSMakePoint(MAX(0,NSWidth(doc.bounds)-width),0)];
     [self.driveStrip reflectScrolledClipView:self.driveStrip.contentView];
 }
--(void)close:(id)sender { if(self.transferJob){ NSBeep();return; } [self stopFolderWatch]; [self closeFileDecision]; ++self.revision; ++self.listRevision; ++self.pathRevision; [self cancelSizes]; [self.pane removeFromSuperview]; if(self.onClose) self.onClose(); }
+-(void)close:(id)sender { if(self.transferJob){ NSBeep();return; } wbClosePreviewForTable(self.table); [self stopFolderWatch]; [self closeFileDecision]; ++self.revision; ++self.listRevision; ++self.pathRevision; [self cancelSizes]; [self.pane removeFromSuperview]; if(self.onClose) self.onClose(); }
 -(void)buildIn:(NSView *)desktop frame:(NSRect)initial {
-    self.history=[NSMutableArray array]; self.deletedPending=[NSMutableSet set]; self.items=@[]; self.sizes=[NSMutableDictionary dictionary]; self.sizeJobs=[NSMutableDictionary dictionary];
+    self.history=[NSMutableArray array]; self.forwardHistory=[NSMutableArray array]; self.deletedPending=[NSMutableSet set]; self.items=@[]; self.sizes=[NSMutableDictionary dictionary]; self.sizeJobs=[NSMutableDictionary dictionary];
     NSInteger fw=NSWidth(initial),fh=NSHeight(initial);
     NSColor *navy=rgb(17,38,100), *ink=rgb(33,43,59), *paper=rgb(250,250,252);
     DrawerPane *frame=[[DrawerPane alloc] initWithFrame:initial];
@@ -1255,13 +1635,13 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     stripe.pane=frame; self.titleGrip=stripe;
     self.caption=label(DL(@"ui.work"),15,NSFontWeightBold,NSColor.whiteColor,NSMakeRect(34,7,fw-44,20));
     CloseGadget *close=[[CloseGadget alloc] initWithFrame:NSMakeRect(4,4,24,24)]; close.title=@"×"; close.target=self; close.action=@selector(close:); close.bordered=NO; [stripe addSubview:close];
-    close.contentTintColor=NSColor.whiteColor; close.toolTip=DL(@"ui.close_lister"); close.font=[NSFont boldSystemFontOfSize:20];
+    close.contentTintColor=NSColor.whiteColor; wbSetListerHint(close,self.pane,DL(@"ui.close_lister"),wbListerActionHintsKey); close.font=[NSFont boldSystemFontOfSize:20];
     self.caption.frame=NSMakeRect(34,7,fw-134,20);
     self.caption.lineBreakMode=NSLineBreakByTruncatingMiddle;
     self.caption.autoresizingMask=NSViewWidthSizable; [stripe addSubview:self.caption];
     self.roleButton=actionButton(DL(@"ui.source"),self,@selector(toggleRole:),NSMakeRect(fw-96,2,86,28),stripe,NSViewMinXMargin);
     self.roleButton.bordered=NO; self.roleButton.font=[NSFont boldSystemFontOfSize:12];
-    self.roleButton.contentTintColor=NSColor.whiteColor; self.roleButton.toolTip=DL(@"ui.switch_lister_role_source_target");
+    self.roleButton.contentTintColor=NSColor.whiteColor; wbSetListerHint((WBToolbarHoverButton *)self.roleButton,self.pane,DL(@"ui.switch_lister_role_source_target"),wbListerActionHintsKey);
 
     DrawerGrip *resize=[[DrawerGrip alloc] initWithFrame:NSMakeRect(fw-19,1,18,18)];
     resize.pane=frame; resize.resizing=YES; resize.autoresizingMask=NSViewMinXMargin;
@@ -1270,18 +1650,24 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     CGFloat toolH=36*wbToolScale, toolY=fh-42-toolH, toolStep=41*wbToolScale;
     self.backButton=[self button:@"‹" action:@selector(goBack:) frame:NSMakeRect(7+0*toolStep,toolY,toolH,toolH) parent:frame mask:NSViewMinYMargin];
     self.upButton=[self button:@"↑" action:@selector(goUp:) frame:NSMakeRect(7+1*toolStep,toolY,toolH,toolH) parent:frame mask:NSViewMinYMargin];
-    NSButton *refresh=[self button:@"↻" action:@selector(reload:) frame:NSMakeRect(7+2*toolStep,toolY,toolH,toolH) parent:frame mask:NSViewMinYMargin];
+    WBActionButton *refresh=actionButton(@"↻",self,@selector(reload:),NSMakeRect(7+2*toolStep,toolY,toolH,toolH),frame,NSViewMinYMargin);
     WBActionButton *trash=actionButton(@"☠",self,@selector(trashSelectedFiles:),NSMakeRect(7+3*toolStep,toolY,toolH,toolH),frame,NSViewMinYMargin);
     trash.secondaryAction=@selector(deletePermanently:);
     trash.title=@""; trash.image=wbJollyRoger(); trash.imagePosition=NSImageOnly; trash.imageScaling=NSImageScaleNone;
-    CGFloat transferX=12+4*toolStep, buttonWidth=70;
-    NSButton *copy=[self button:DL(@"ui.copy") action:@selector(copyFromRole:) frame:NSMakeRect(transferX,toolY,buttonWidth,toolH) parent:frame mask:NSViewMinYMargin];
-    NSButton *move=[self button:DL(@"ui.move") action:@selector(moveFromRole:) frame:NSMakeRect(transferX+buttonWidth+3,toolY,buttonWidth,toolH) parent:frame mask:NSViewMinYMargin];
-    self.roleCopyButton=copy; self.roleMoveButton=move;
-    copy.bezelStyle=move.bezelStyle=NSBezelStyleRegularSquare;
-    copy.toolTip=DL(@"ui.copy_selection_to_target_listers");
-    move.toolTip=DL(@"ui.move_selection_to_one_target_lister");
-    self.driveStrip=[[NSScrollView alloc] initWithFrame:NSMakeRect(transferX+2*buttonWidth+8,toolY,MAX(1,fw-7-(transferX+2*buttonWidth+8)),toolH)];
+    CGFloat transferX=12+4*toolStep, buttonWidth=toolH;
+    WBActionButton *copy=actionButton(@"",self,@selector(copyFromRole:),NSMakeRect(transferX,toolY,buttonWidth,toolH),frame,NSViewMinYMargin);
+    WBActionButton *move=actionButton(@"",self,@selector(moveFromRole:),NSMakeRect(transferX+buttonWidth+3,toolY,buttonWidth,toolH),frame,NSViewMinYMargin);
+    WBActionButton *newFolder=actionButton(@"",self,@selector(showNewFolderPrompt:),NSMakeRect(transferX+2*(buttonWidth+3),toolY,buttonWidth,toolH),frame,NSViewMinYMargin);
+    self.roleCopyButton=copy; self.roleMoveButton=move; self.folderCreateButton=newFolder;
+    newFolder.enabled=NO;
+    copy.bezelStyle=move.bezelStyle=newFolder.bezelStyle=NSBezelStyleRegularSquare;
+    wbMakeListerIcon(copy,@"doc.on.doc",@"▣");
+    wbMakeListerIcon(move,@"arrow.right.square",@"→");
+    wbMakeListerIcon(newFolder,@"folder.badge.plus",@"+");
+    wbSetListerHint(copy,self.pane,DL(@"ui.copy_selection_to_target_listers"),wbListerActionHintsKey);
+    wbSetListerHint(move,self.pane,DL(@"ui.move_selection_to_one_target_lister"),wbListerActionHintsKey);
+    wbSetListerHint(newFolder,self.pane,DL(@"ui.new_folder"),wbListerActionHintsKey);
+    self.driveStrip=[[NSScrollView alloc] initWithFrame:NSMakeRect(transferX+3*(buttonWidth+3),toolY,MAX(1,fw-7-(transferX+3*(buttonWidth+3))),toolH)];
     self.driveStrip.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin;
     self.driveStrip.drawsBackground=NO; self.driveStrip.horizontalScrollElasticity=NSScrollElasticityNone;
     self.driveStrip.hasHorizontalScroller=YES; self.driveStrip.scrollerStyle=NSScrollerStyleOverlay; self.driveStrip.autohidesScrollers=YES;
@@ -1293,13 +1679,14 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     [self layoutTransferTools:nil];
     NSArray *tips=@[DL(@"ui.back"),DL(@"ui.up"),DL(@"ui.refresh"),DL(@"ui.left_click_move_to_trash_right_click_delete_permanently")];
     NSArray *buttons=@[self.backButton,self.upButton,refresh,trash];
-    [buttons enumerateObjectsUsingBlock:^(NSButton *button, NSUInteger i, BOOL *stop){
-        button.bezelStyle=NSBezelStyleRegularSquare; button.toolTip=tips[i];
-        [button setAccessibilityLabel:tips[i]]; button.font=[NSFont boldSystemFontOfSize:(i==0?24:19)*wbToolScale];
+    [buttons enumerateObjectsUsingBlock:^(WBToolbarHoverButton *button, NSUInteger i, BOOL *stop){
+        button.bezelStyle=NSBezelStyleRegularSquare;
+        wbSetListerHint(button,self.pane,tips[i],wbListerActionHintsKey);
+        button.font=[NSFont boldSystemFontOfSize:(i==0?24:19)*wbToolScale];
     }];
     NSView *crumb=[[NSView alloc] initWithFrame:NSMakeRect(7,toolY-32,fw-14,28)];
     crumb.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin; paint(crumb,paper,YES); [frame addSubview:crumb];
-    self.pathView=[[NSTextField alloc] initWithFrame:NSMakeRect(7,4,fw-30,20)];
+    self.pathView=[[WBPathField alloc] initWithFrame:NSMakeRect(7,4,fw-30,20)];
     self.pathView.editable=YES; self.pathView.selectable=YES; self.pathView.bordered=NO; self.pathView.drawsBackground=NO;
     self.pathView.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; self.pathView.textColor=ink;
     self.pathView.target=self; self.pathView.action=@selector(submitPath:); self.pathView.cell.sendsActionOnEndEditing=NO;
@@ -1489,12 +1876,25 @@ static NSString *wbListerRowID(NSDictionary *entry) {
         }
     }];
 }
+-(void)rememberCurrentVisitIn:(NSMutableArray<WBListerVisit *> *)stack {
+    if(!self.directory)return;
+    WBListerVisit *visit=[WBListerVisit new]; visit.url=self.directory; visit.position=[self captureListerPosition];
+    [stack addObject:visit];
+    if(stack.count>128)[stack removeObjectAtIndex:0];
+}
 -(void)goBack:(id)sender {
     WBListerVisit *visit=self.history.lastObject;
-    if(visit){
-        [self.history removeLastObject];
-        [self navigate:visit.url remember:NO restoring:visit.position completion:nil];
-    }
+    if(!visit.url)return;
+    [self rememberCurrentVisitIn:self.forwardHistory];
+    [self.history removeLastObject];
+    [self navigate:visit.url remember:NO restoring:visit.position completion:nil];
+}
+-(void)goForward:(id)sender {
+    WBListerVisit *visit=self.forwardHistory.lastObject;
+    if(!visit.url)return;
+    [self rememberCurrentVisitIn:self.history];
+    [self.forwardHistory removeLastObject];
+    [self navigate:visit.url remember:NO restoring:visit.position completion:nil];
 }
 -(void)goUp:(id)sender {
     if (!self.directory || isComputer(self.directory)) return;
@@ -1673,15 +2073,14 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 }
 -(void)navigate:(NSURL *)u remember:(BOOL)remember restoring:(WBListerPosition *)position completion:(void (^)(BOOL))done {
     if(!u)return;
+    if(!wbSameListerURL(u,self.directory))wbClosePreviewForTable(self.table);
     BOOL keep=self.listLoaded && wbSameListerURL(u,self.directory);
     if(!keep){
         [self closeFileDecision];
         [self.missingTargetHint removeFromSuperview]; self.missingTargetHint=nil;
     }
     if(remember && self.directory && !wbSameListerURL(u,self.directory)){
-        WBListerVisit *visit=[WBListerVisit new]; visit.url=self.directory; visit.position=[self captureListerPosition];
-        [self.history addObject:visit];
-        if(self.history.count>128)[self.history removeObjectAtIndex:0];
+        [self rememberCurrentVisitIn:self.history]; [self.forwardHistory removeAllObjects];
     }
     if(!keep){
         [self stopFolderWatch];
@@ -1776,6 +2175,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     [self updateFileSummary];
 }
 -(void)updateControls {
+    self.folderCreateButton.enabled=[self canCreateNewFolder];
     self.backButton.enabled=self.history.count>0;
     self.upButton.enabled=self.directory!=nil && !isComputer(self.directory);
 }
@@ -1973,6 +2373,90 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     }
     return nil;
 }
+
+-(BOOL)canCreateNewFolder {
+    return self.pane.superview && self.directory.isFileURL && self.listLoaded && !self.loading &&
+        !self.newFolderBusy && !self.transferJob && !self.deleteBusy && !self.fileDecisionIsConfirmation;
+}
+-(BOOL)stillShowsNewFolderParent:(NSURL *)parent pathRevision:(NSUInteger)revision {
+    return self.pane.superview && self.pathRevision==revision && wbSameListerURL(self.directory,parent);
+}
+-(void)clearListerTooltipViews {
+    for(NSView *view in self.pane.subviews){
+        if([view isKindOfClass:WBToolbarHoverButton.class])[(WBToolbarHoverButton *)view clearHover];
+    }
+    for(NSView *view in self.titleGrip.subviews){
+        if([view isKindOfClass:WBToolbarHoverButton.class])[(WBToolbarHoverButton *)view clearHover];
+    }
+    for(NSView *view in self.driveStrip.documentView.subviews){
+        if([view isKindOfClass:WBToolbarHoverButton.class])[(WBToolbarHoverButton *)view clearHover];
+    }
+}
+-(void)showNewFolderPrompt:(id)sender {
+    if(![self canCreateNewFolder] || !self.window || self.window.attachedSheet)return;
+    NSURL *parent=[self.directory URLByStandardizingPath];
+    NSUInteger revision=self.pathRevision;
+    self.newFolderBusy=YES;
+    [self clearListerTooltipViews]; [self updateControls];
+    __weak Desk *owner=self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
+        int fd=open(parent.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_CLOEXEC);
+        int openError=fd<0?errno:0;
+        dispatch_async(dispatch_get_main_queue(),^{
+            Desk *desk=owner;
+            if(!desk || ![desk stillShowsNewFolderParent:parent pathRevision:revision] ||
+               !desk.window || desk.window.attachedSheet || desk.transferJob || desk.deleteBusy){
+                if(fd>=0)close(fd);
+                desk.newFolderBusy=NO; [desk updateControls];
+                return;
+            }
+            if(fd<0){
+                desk.newFolderBusy=NO; [desk updateControls];
+                [desk showFileIssue:DL(@"ui.new_folder_failed") detail:wbNewFolderErrorDetail(wbNewFolderError(openError))];
+                return;
+            }
+            NSAlert *prompt=[NSAlert new];
+            prompt.messageText=DL(@"ui.new_folder");
+            prompt.informativeText=DL(@"ui.new_folder_enter_name");
+            NSTextField *name=[[NSTextField alloc] initWithFrame:NSMakeRect(0,0,290,24)];
+            name.stringValue=DL(@"ui.new_folder_default_name");
+            [name setAccessibilityLabel:DL(@"ui.new_folder_name")];
+            prompt.accessoryView=name;
+            [prompt addButtonWithTitle:DL(@"ui.new_folder_create")];
+            [[prompt addButtonWithTitle:DL(@"ui.cancel")] setKeyEquivalent:@"\e"];
+            [prompt.window setInitialFirstResponder:name];
+            [prompt beginSheetModalForWindow:desk.window completionHandler:^(NSModalResponse result){
+                Desk *desk=owner;
+                if(result!=NSAlertFirstButtonReturn || !desk ||
+                   ![desk stillShowsNewFolderParent:parent pathRevision:revision] || desk.transferJob || desk.deleteBusy){
+                    close(fd); desk.newFolderBusy=NO; [desk updateControls]; return;
+                }
+                NSString *entry=[name.stringValue copy];
+                activeFileJobs++;
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
+                    NSError *error=nil;
+                    BOOL created=wbCreateFolderAt(fd,parent,entry,&error);
+                    close(fd);
+                    dispatch_async(dispatch_get_main_queue(),^{
+                        activeFileJobs--;
+                        Desk *desk=owner; desk.newFolderBusy=NO; [desk updateControls];
+                        BOOL stillHere=[desk stillShowsNewFolderParent:parent pathRevision:revision];
+                        if(!created){
+                            if(stillHere)[desk showFileIssue:DL(@"ui.new_folder_failed") detail:wbNewFolderErrorDetail(error)];
+                            return;
+                        }
+                        wbInvalidateShareWork(parent.path); [folderCache removeObjectForKey:parent.path];
+                        if(desk.didCopy)desk.didCopy(parent);
+                        // Same-folder navigation retains the current rows and their context.
+                        if(stillHere)[desk reload:nil];
+                    });
+                });
+            }];
+            [prompt.window makeFirstResponder:name]; [name selectText:nil];
+        });
+    });
+}
+
 -(void)copyFromRole:(id)sender { if(self.requestTransfer)self.requestTransfer(NO); }
 -(void)moveFromRole:(id)sender { if(self.requestTransfer)self.requestTransfer(YES); }
 
@@ -2102,24 +2586,60 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 }
 -(void)showCopyStrip:(BOOL)show {
     NSScrollView *list=self.table.enclosingScrollView;
+    const CGFloat reserved=52;
     if(!self.transferStrip && show){
         CGFloat w=NSWidth(self.pane.bounds);
-        self.transferStrip=[[NSView alloc] initWithFrame:NSMakeRect(8,47,w-16,24)];
+        self.transferStrip=[[NSView alloc] initWithFrame:NSMakeRect(8,47,w-16,reserved)];
         self.transferStrip.autoresizingMask=NSViewWidthSizable;
-        self.transferProgress=[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(4,5,w-192,15)];
+        self.transferProgress=[[WBSegmentedProgress alloc] initWithFrame:NSMakeRect(4,33,w-192,12)];
         self.transferProgress.autoresizingMask=NSViewWidthSizable;
-        self.transferProgress.style=NSProgressIndicatorStyleBar;
         [self.transferProgress setAccessibilityLabel:DL(@"ui.transfer_progress")];
         [self.transferStrip addSubview:self.transferProgress];
-        self.pauseButton=[self button:DL(@"ui.pause") action:@selector(toggleCopyPause:) frame:NSMakeRect(w-175,0,78,24) parent:self.transferStrip mask:NSViewMinXMargin];
-        self.cancelCopyButton=[self button:DL(@"ui.cancel") action:@selector(cancelTransfer:) frame:NSMakeRect(w-94,0,73,24) parent:self.transferStrip mask:NSViewMinXMargin];
+        self.transferAmounts=[NSTextField labelWithString:@""];
+        self.transferCounts=[NSTextField labelWithString:@""];
+        self.transferAmounts.frame=NSMakeRect(4,16,w-24,15); self.transferCounts.frame=NSMakeRect(4,1,w-24,15);
+        for(NSTextField *label in @[self.transferAmounts,self.transferCounts]){
+            label.font=[NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
+            label.lineBreakMode=NSLineBreakByTruncatingTail;
+            label.autoresizingMask=NSViewWidthSizable;
+            [self.transferStrip addSubview:label];
+        }
+        self.pauseButton=[self button:DL(@"ui.pause") action:@selector(toggleCopyPause:) frame:NSMakeRect(w-175,27,78,24) parent:self.transferStrip mask:NSViewMinXMargin];
+        self.cancelCopyButton=[self button:DL(@"ui.cancel") action:@selector(cancelTransfer:) frame:NSMakeRect(w-94,27,73,24) parent:self.transferStrip mask:NSViewMinXMargin];
         [self.pane addSubview:self.transferStrip];
-        NSRect f=list.frame; f.origin.y+=23; f.size.height-=23; list.frame=f;
+        NSRect f=list.frame; f.origin.y+=reserved; f.size.height-=reserved; list.frame=f;
     } else if(self.transferStrip && !show){
-        [self.transferProgress stopAnimation:nil];
-        [self.transferStrip removeFromSuperview]; self.transferStrip=nil; self.transferProgress=nil; self.pauseButton=nil; self.cancelCopyButton=nil;
-        NSRect f=list.frame; f.origin.y-=23; f.size.height+=23; list.frame=f;
+        [self.transferStrip removeFromSuperview]; self.transferStrip=nil; self.transferProgress=nil;
+        self.transferAmounts=nil; self.transferCounts=nil; self.pauseButton=nil; self.cancelCopyButton=nil;
+        NSRect f=list.frame; f.origin.y-=reserved; f.size.height+=reserved; list.frame=f;
     }
+}
+-(void)displayTransferProgress:(WBTransferProgress)p {
+    NSString *amountLine=nil;
+    NSString *countLine=nil;
+    if(p.moving) {
+        amountLine=[NSString stringWithFormat:DL(@"ui.transfer_items_done"),(unsigned long)p.succeeded,(unsigned long)p.total];
+    } else {
+        NSString *written=[NSByteCountFormatter stringFromByteCount:(long long)MIN(p.written,(unsigned long long)LLONG_MAX) countStyle:NSByteCountFormatterCountStyleFile];
+        NSString *total=p.known?[NSByteCountFormatter stringFromByteCount:(long long)MIN(p.planned,(unsigned long long)LLONG_MAX) countStyle:NSByteCountFormatterCountStyleFile]:@"?";
+        amountLine=p.counting?DL(@"ui.transfer_counting"):[NSString stringWithFormat:DL(@"ui.transfer_written"),written,total];
+    }
+    if(p.finalizing)amountLine=[amountLine stringByAppendingFormat:@" · %@",DL(@"ui.transfer_finalizing")];
+    if(p.moving) countLine=@"";
+    else {
+        NSString *done=[NSString stringWithFormat:@"%llu",p.filesDone];
+        NSString *total=p.known?[NSString stringWithFormat:@"%llu",p.filesTotal]:@"?";
+        countLine=[NSString stringWithFormat:DL(@"ui.transfer_files_done"),done,total];
+    }
+    if(p.skipped || p.failed) {
+        NSString *outcomes=[NSString stringWithFormat:DL(@"ui.transfer_outcomes"),(unsigned long)p.skipped,(unsigned long)p.failed];
+        countLine=countLine.length?[countLine stringByAppendingFormat:@" · %@",outcomes]:outcomes;
+    }
+    self.transferAmounts.stringValue=amountLine;
+    self.transferCounts.stringValue=countLine;
+    self.transferAmounts.toolTip=amountLine;
+    self.transferCounts.toolTip=countLine;
+    [self.transferProgress updateFraction:wbTransferFraction(p) description:amountLine];
 }
 -(void)cancelTransfer:(id)sender {
     if(!self.transferJob)return;
@@ -2131,7 +2651,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     BOOL paused=[self.transferJob togglePause];
     self.pauseButton.title=paused?DL(@"ui.resume"):DL(@"ui.pause");
     if(paused){ self.status.stringValue=DL(@"ui.pausing"); }
-    else { if(self.transferProgress.indeterminate)[self.transferProgress startAnimation:nil]; self.status.stringValue=DL(@"ui.resuming"); }
+    else self.status.stringValue=DL(@"ui.resuming");
 }
 -(void)queueCopies:(NSArray<NSURL *> *)src into:(NSURL *)dir {
     [self queueFileJob:src into:dir moving:NO clipboard:-1];
@@ -2148,14 +2668,15 @@ static NSString *wbListerRowID(NSDictionary *entry) {
     activeFileJobs++; job.total=src.count*dirs.count;
     [self showCopyStrip:YES];
     self.pauseButton.hidden=moving;
-    self.transferProgress.indeterminate=YES; [self.transferProgress startAnimation:nil];
+    WBTransferProgress initial={.total=job.total,.counting=!moving,.moving=moving};
+    job.transfer=initial; [self displayTransferProgress:initial];
     self.status.stringValue=DL(@"ui.queued");
     __weak Desk *weakSelf=self;
     __weak WBCopyJob *weakJob=job;
     job.pausedAtBoundary=^{
         Desk *owner=weakSelf; WBCopyJob *live=weakJob;
         if(!owner || owner.transferJob!=live || !live.paused)return;
-        [owner.transferProgress stopAnimation:nil]; owner.status.stringValue=DL(@"ui.pause");
+        owner.status.stringValue=DL(@"ui.pause");
     };
     job.cloudWaiting=^(BOOL waiting){
         dispatch_async(dispatch_get_main_queue(),^{
@@ -2164,17 +2685,14 @@ static NSString *wbListerRowID(NSDictionary *entry) {
             owner.status.stringValue=waiting?DL(@"ui.waiting_for_icloud_to_download"):DL(@"ui.copying");
         });
     };
-    job.progress=^(NSUInteger done,NSUInteger total,unsigned long long bytes,unsigned long long expected){
+    job.progress=^(WBTransferProgress p){
         Desk *owner=weakSelf; WBCopyJob *live=weakJob;
-        if(!owner || owner.transferJob!=live || live.paused || live.cancelled)return;
-        if((expected>0)==owner.transferProgress.indeterminate){
-            owner.transferProgress.indeterminate=expected==0;
-            if(expected)[owner.transferProgress stopAnimation:nil]; else [owner.transferProgress startAnimation:nil];
-        }
-        if(expected){ owner.transferProgress.maxValue=(double)expected; owner.transferProgress.doubleValue=MIN(bytes,expected); }
-        NSString *amount=bytes?[NSByteCountFormatter stringFromByteCount:(long long)bytes countStyle:NSByteCountFormatterCountStyleFile]:nil;
-        owner.status.stringValue=[NSString stringWithFormat:@"%@: %lu/%lu%@",moving?DL(@"ui.moving"):DL(@"ui.copying_2"),
-                                   (unsigned long)done,(unsigned long)total,amount?[@" · " stringByAppendingString:amount]:@""];
+        if(!owner || owner.transferJob!=live || live.cancelled)return;
+        [owner displayTransferProgress:p];
+        if(!live.paused)
+            owner.status.stringValue=[NSString stringWithFormat:@"%@: %lu/%lu",
+                p.finalizing?DL(@"ui.transfer_finalizing"):moving?DL(@"ui.moving"):DL(@"ui.copying_2"),
+                (unsigned long)p.done,(unsigned long)p.total];
     };
     dispatch_async(copyQueue,^{
         if(!job.cancelled)[job report:YES];
@@ -2190,14 +2708,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
             [keys addObject:key]; [unique addObject:destination];
         }
         job.total=src.count*unique.count;
-        if(!moving){
-            unsigned long long bytes=0; BOOL known=YES;
-            for(NSURL *u in src){
-                struct stat st; if(lstat(u.fileSystemRepresentation,&st) || !S_ISREG(st.st_mode)){known=NO;break;}
-                bytes+=(unsigned long long)st.st_size;
-            }
-            job.itemTotal=known?bytes*unique.count:0;
-        }
+        NSDictionary<NSURL *,NSValue *> *plan=moving?nil:wbBuildTransferPlan(src,unique.count,job);
         [job report:YES];
         for(NSURL *dir in unique) {
             if(job.cancelled)break;
@@ -2209,13 +2720,13 @@ static NSString *wbListerRowID(NSDictionary *entry) {
                 BOOL collision=lstat(dest.fileSystemRepresentation,&existing)==0;
                 if(collision && !lstat(u.fileSystemRepresentation,&original) &&
                    original.st_dev==existing.st_dev && original.st_ino==existing.st_ino){
-                    skippedCount++; job.completed++; [job report:YES]; continue;
+                    skippedCount++; wbTransferResolved(job,2,nil); continue;
                 }
                 if(collision){
                     BOOL same=NO;
                     if(!moving && !prepareCloudSource(u,job,&error)){ /* error reported below */ }
                     else same=wbSameContents(u,dest,job);
-                    if(same && skipIdentical){skippedCount++;job.completed++;[job report:YES];continue;}
+                    if(same && skipIdentical){skippedCount++;wbTransferResolved(job,2,nil);continue;}
                     if(!error && !job.cancelled){
                         dispatch_semaphore_t answer=dispatch_semaphore_create(0);
                         __block NSInteger choice=0;
@@ -2229,7 +2740,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
                         while(dispatch_semaphore_wait(answer,dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC)) && !job.cancelled){}
                         if(job.cancelled)break;
                         if(choice==0){[job cancelJob];break;}
-                        if(choice==1){ if(same)skipIdentical=YES; skippedCount++;job.completed++;[job report:YES];continue; }
+                        if(choice==1){ if(same)skipIdentical=YES; skippedCount++;wbTransferResolved(job,2,nil);continue; }
                     }
                 }
                 NSURL *out=(error || job.cancelled)?nil:(moving?moveOne(u,dir,collision?&existing:NULL,&error):
@@ -2249,7 +2760,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
                     failedCount++;
                     if(!why)why=[NSString stringWithFormat:@"%@: %@",drawerName(dir.path),error.localizedDescription?:DL(@"ui.couldn_t_save_the_file")];
                 }
-                job.completed++; [job report:YES];
+                wbTransferResolved(job,out?1:0,plan[u]);
             }
         }
         dispatch_async(dispatch_get_main_queue(),^{
@@ -2273,6 +2784,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
             NSString *summary=[NSString stringWithFormat:@"%@: %lu%@%@",job.cancelled?DL(@"ui.cancelled_completed"):moving?DL(@"ui.moved"):DL(@"ui.copied"),(unsigned long)okCount,
                 skippedCount?[NSString stringWithFormat:DL(@"ui.skipped_lu"),(unsigned long)skippedCount]:@"",
                 failedCount?[NSString stringWithFormat:DL(@"ui.errors_lu"),(unsigned long)failedCount]:@""];
+            if(job.discardedStaging)summary=[summary stringByAppendingFormat:@" · %@",DL(@"ui.transfer_incomplete_discarded")];
             void (^show)(BOOL)=^(BOOL ok){
                 if(ok && localCopies.count)[self selectCopiedURLs:localCopies];
                 if(ok || !self.fileSummaryUnavailable){self.status.stringValue=summary; self.status.toolTip=why;}
@@ -2582,7 +3094,7 @@ static NSString *wbListerRowID(NSDictionary *entry) {
 @property NSMenuItem *floatingDockMenu,*fillDesktopMenu;
 @property BOOL fillDesktopEnabled, adjustingDesktop;
 @property NSPanel *settingsPanel;
-@property NSButton *restoreListersCheck;
+@property NSButton *restoreListersCheck,*listerActionHintsCheck,*listerDriveHintsCheck;
 @property BOOL trackListerSession;
 @property NSPopUpButton *languagePicker;
 @property NSTextField *languageHint;
@@ -2916,51 +3428,61 @@ static NSString *const wbRestoreListersKey=@"RestoreListersOnLaunch";
 }
 
 -(void)showSettings:(id)sender {
-    NSPanel *sheet=[[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,535,462)
+    NSPanel *sheet=[[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,535,542)
                    styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
     self.settingsPanel=sheet; sheet.title=DL(@"ui.drawerland_settings");
     NSView *v=sheet.contentView;
-    [v addSubview:label(DL(@"locale.language"),17,NSFontWeightBold,rgb(33,43,59),NSMakeRect(22,409,140,24))];
-    self.languagePicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,406,339,29) pullsDown:NO];
+    [v addSubview:label(DL(@"locale.language"),17,NSFontWeightBold,rgb(33,43,59),NSMakeRect(22,489,140,24))];
+    self.languagePicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,486,339,29) pullsDown:NO];
     self.languagePicker.accessibilityLabel=DL(@"locale.language");
     [v addSubview:self.languagePicker];
     [self fillLanguagePicker:[NSUserDefaults.standardUserDefaults stringForKey:DLLanguageKey]?:DLActiveID?:@"en"];
-    [self button:DL(@"locale.export") action:@selector(exportLanguageTemplate:) frame:NSMakeRect(22,365,239,30) parent:v mask:0];
-    [self button:DL(@"locale.import") action:@selector(importLanguage:) frame:NSMakeRect(274,365,239,30) parent:v mask:0];
-    self.languageHint=label(DL(@"locale.restart_hint"),11,NSFontWeightRegular,rgb(61,74,96),NSMakeRect(22,334,491,20));
+    [self button:DL(@"locale.export") action:@selector(exportLanguageTemplate:) frame:NSMakeRect(22,445,239,30) parent:v mask:0];
+    [self button:DL(@"locale.import") action:@selector(importLanguage:) frame:NSMakeRect(274,445,239,30) parent:v mask:0];
+    self.languageHint=label(DL(@"locale.restart_hint"),11,NSFontWeightRegular,rgb(61,74,96),NSMakeRect(22,414,491,20));
     [v addSubview:self.languageHint];
-    [v addSubview:label(DL(@"ui.default_lister"),17,NSFontWeightBold,rgb(33,43,59),NSMakeRect(22,273,440,24))];
-    [v addSubview:label(DL(@"ui.size_width_height"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,229,167,20))];
-    self.widthField=[[NSTextField alloc] initWithFrame:NSMakeRect(197,227,73,24)];
-    self.heightField=[[NSTextField alloc] initWithFrame:NSMakeRect(292,227,73,24)];
+    [v addSubview:label(DL(@"ui.default_lister"),17,NSFontWeightBold,rgb(33,43,59),NSMakeRect(22,353,440,24))];
+    [v addSubview:label(DL(@"ui.size_width_height"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,309,167,20))];
+    self.widthField=[[NSTextField alloc] initWithFrame:NSMakeRect(197,307,73,24)];
+    self.heightField=[[NSTextField alloc] initWithFrame:NSMakeRect(292,307,73,24)];
     NSSize size=[self defaultDrawerSize];
     self.widthField.integerValue=size.width>0?size.width:695;
     self.heightField.integerValue=size.height>0?size.height:465;
     [self.widthField setAccessibilityLabel:DL(@"ui.width")]; [self.heightField setAccessibilityLabel:DL(@"ui.height")];
     [v addSubview:self.widthField]; [v addSubview:self.heightField];
-    [v addSubview:label(@"×",13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(278,231,15,20))];
-    [v addSubview:label(DL(@"ui.open_when_double_clicking_the_desktop_or_pressing_n"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,194,430,23))];
+    [v addSubview:label(@"×",13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(278,311,15,20))];
+    [v addSubview:label(DL(@"ui.open_when_double_clicking_the_desktop_or_pressing_n"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,274,430,23))];
     self.settingsPath=[self defaultDrawerURL].isFileURL?[self defaultDrawerURL].path:nil;
-    self.settingsPathLabel=label(@"",13,NSFontWeightRegular,rgb(33,43,59),NSMakeRect(22,163,440,21));
+    self.settingsPathLabel=label(@"",13,NSFontWeightRegular,rgb(33,43,59),NSMakeRect(22,243,440,21));
     [v addSubview:self.settingsPathLabel]; [self refreshSettingsPath];
-    [self button:DL(@"ui.choose_folder") action:@selector(pickDefaultDrawer:) frame:NSMakeRect(22,131,144,28) parent:v mask:0];
-    [self button:DL(@"ui.mac_drives") action:@selector(resetDefaultDrawer:) frame:NSMakeRect(172,131,130,28) parent:v mask:0];
-    [v addSubview:label(DL(@"ui.visible_drawers_0_64"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,95,200,22))];
-    self.drawerCountField=[[NSTextField alloc] initWithFrame:NSMakeRect(232,93,58,24)];
+    [self button:DL(@"ui.choose_folder") action:@selector(pickDefaultDrawer:) frame:NSMakeRect(22,211,144,28) parent:v mask:0];
+    [self button:DL(@"ui.mac_drives") action:@selector(resetDefaultDrawer:) frame:NSMakeRect(172,211,130,28) parent:v mask:0];
+    [v addSubview:label(DL(@"ui.visible_drawers_0_64"),13,NSFontWeightMedium,rgb(33,43,59),NSMakeRect(22,175,200,22))];
+    self.drawerCountField=[[NSTextField alloc] initWithFrame:NSMakeRect(232,173,58,24)];
     self.drawerCountField.integerValue=[self drawerCount];
     [self.drawerCountField setAccessibilityLabel:DL(@"ui.number_of_visible_drawers")];
     [v addSubview:self.drawerCountField];
     self.restoreListersCheck=[NSButton checkboxWithTitle:DL(@"ui.reopen_listers_on_launch") target:nil action:NULL];
-    self.restoreListersCheck.frame=NSMakeRect(22,51,442,22);
+    self.restoreListersCheck.frame=NSMakeRect(22,131,442,22);
     self.restoreListersCheck.state=[NSUserDefaults.standardUserDefaults boolForKey:wbRestoreListersKey]?NSControlStateValueOn:NSControlStateValueOff;
     self.restoreListersCheck.toolTip=DL(@"ui.restore_lister_folders_positions_and_sizes_from_the_previous_sessi");
     [v addSubview:self.restoreListersCheck];
+    [v addSubview:label(DL(@"ui.lister_hints"),15,NSFontWeightBold,rgb(33,43,59),NSMakeRect(22,99,490,22))];
+    NSUserDefaults *hintDefaults=NSUserDefaults.standardUserDefaults;
+    self.listerActionHintsCheck=[NSButton checkboxWithTitle:DL(@"ui.lister_action_tooltips") target:nil action:NULL];
+    self.listerActionHintsCheck.frame=NSMakeRect(22,71,491,22);
+    self.listerActionHintsCheck.state=wbListerHintsEnabled(hintDefaults,wbListerActionHintsKey)?NSControlStateValueOn:NSControlStateValueOff;
+    [v addSubview:self.listerActionHintsCheck];
+    self.listerDriveHintsCheck=[NSButton checkboxWithTitle:DL(@"ui.lister_drive_tooltips") target:nil action:NULL];
+    self.listerDriveHintsCheck.frame=NSMakeRect(22,45,491,22);
+    self.listerDriveHintsCheck.state=wbListerHintsEnabled(hintDefaults,wbListerDriveHintsKey)?NSControlStateValueOn:NSControlStateValueOff;
+    [v addSubview:self.listerDriveHintsCheck];
     self.settingsHint=label(@"",11,NSFontWeightMedium,rgb(150,33,23),NSMakeRect(22,19,250,18)); [v addSubview:self.settingsHint];
     [self button:DL(@"ui.cancel") action:@selector(cancelSettings:) frame:NSMakeRect(284,13,80,30) parent:v mask:0];
     NSButton *save=[self button:DL(@"ui.save") action:@selector(saveSettings:) frame:NSMakeRect(371,13,95,30) parent:v mask:0];
     save.keyEquivalent=@"\r";
     [self.window beginSheet:sheet completionHandler:^(NSModalResponse result){
-        self.settingsPanel=nil; self.languagePicker=nil; self.languageHint=nil; self.restoreListersCheck=nil; self.drawerCountField=nil; self.widthField=nil; self.heightField=nil; self.settingsPathLabel=nil; self.settingsHint=nil;
+        self.settingsPanel=nil; self.languagePicker=nil; self.languageHint=nil; self.restoreListersCheck=nil; self.listerActionHintsCheck=nil; self.listerDriveHintsCheck=nil; self.drawerCountField=nil; self.widthField=nil; self.heightField=nil; self.settingsPathLabel=nil; self.settingsHint=nil;
     }];
 }
 -(void)refreshSettingsPath {
@@ -2986,6 +3508,9 @@ static NSString *const wbRestoreListersKey=@"RestoreListersOnLaunch";
         self.settingsHint.stringValue=DL(@"ui.drawer_count_must_be_between_0_and_64"); return;
     }
     [d setBool:self.restoreListersCheck.state==NSControlStateValueOn forKey:wbRestoreListersKey];
+    [d setBool:self.listerActionHintsCheck.state==NSControlStateValueOn forKey:wbListerActionHintsKey];
+    [d setBool:self.listerDriveHintsCheck.state==NSControlStateValueOn forKey:wbListerDriveHintsKey];
+    for(Desk *desk in self.drawers)[desk clearListerTooltipViews];
     [d setInteger:slotCount forKey:@"VisibleDrawers"]; [self layoutSidebar];
     [d setInteger:w forKey:@"DefaultDrawerWidth"]; [d setInteger:h forKey:@"DefaultDrawerHeight"];
     [d setObject:self.settingsPath?:@"" forKey:@"DefaultDrawerFolder"];
@@ -3002,7 +3527,37 @@ static NSString *const wbRestoreListersKey=@"RestoreListersOnLaunch";
         });
     }
 }
+-(void)newFolderInActiveLister:(id)sender { [self.active showNewFolderPrompt:sender]; }
 -(void)goBackActive:(id)sender { [self.active goBack:nil]; }
+-(void)goForwardActive:(id)sender { [self.active goForward:nil]; }
+-(void)goUpActive:(id)sender { [self.active goUp:nil]; }
+-(void)showActiveProperties:(id)sender { [self.active showSelectedProperties:sender]; }
+-(BOOL)trashFromKeyboardIn:(Desk *)desk repeated:(BOOL)repeated {
+    if(!desk || desk!=self.active || self.window.firstResponder!=desk.table || desk.findText.length)
+        return NO;
+    if(!repeated)[desk trashSelectedFiles:nil];
+    return YES;
+}
+-(BOOL)handleHistoryMouseInPane:(DrawerPane *)pane forward:(BOOL)forward {
+    Desk *desk=self.active;
+    for(Desk *other in self.drawers)if(other.pane==pane){desk=other;break;}
+    if(!desk)return NO;
+    if((forward?desk.forwardHistory:desk.history).count){
+        [self promote:desk]; [self.window makeFirstResponder:desk.table];
+        if(forward)[desk goForward:nil]; else [desk goBack:nil];
+    }
+    return YES;
+}
+-(void)addListerNavigationMenuItems:(NSMenu *)viewMenu {
+    [viewMenu addItemWithTitle:DL(@"ui.back") action:@selector(goBackActive:) keyEquivalent:@"["].target=self;
+    [viewMenu addItemWithTitle:DL(@"ui.go_forward") action:@selector(goForwardActive:) keyEquivalent:@"]"].target=self;
+    unichar up=NSUpArrowFunctionKey;
+    [viewMenu addItemWithTitle:DL(@"ui.up") action:@selector(goUpActive:) keyEquivalent:[NSString stringWithCharacters:&up length:1]].target=self;
+    [viewMenu addItemWithTitle:DL(@"ui.go_to_path") action:@selector(focusPathActive:) keyEquivalent:@"l"].target=self;
+    NSMenuItem *go=[viewMenu addItemWithTitle:DL(@"ui.go_to_folder_shortcut") action:@selector(focusPathActive:) keyEquivalent:@"G"];
+    go.target=self; go.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagShift;
+    [viewMenu addItemWithTitle:DL(@"ui.get_info") action:@selector(showActiveProperties:) keyEquivalent:@"i"].target=self;
+}
 -(void)focusPathActive:(id)sender { [self.active focusPath:nil]; }
 -(void)saveDefaultLister:(id)sender {
     Desk *d=self.active;if(!d || !d.directory){NSBeep();return;}
@@ -3222,6 +3777,12 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     return app && !app.terminated && app.processIdentifier>1 && app.processIdentifier!=NSProcessInfo.processInfo.processIdentifier;
 }
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
+    if(item.action==@selector(goBackActive:))return self.active.history.count>0;
+    if(item.action==@selector(goForwardActive:))return self.active.forwardHistory.count>0;
+    if(item.action==@selector(goUpActive:))return self.active.upButton.enabled;
+    if(item.action==@selector(focusPathActive:))return self.active!=nil;
+    if(item.action==@selector(showActiveProperties:))return self.active.table.selectedRow>=0 && self.active!=nil;
+    if(item.action==@selector(newFolderInActiveLister:))return [self.active canCreateNewFolder] && !self.window.attachedSheet;
     if(item.action==@selector(pinDockApp:)){
         NSRunningApplication *app=item.representedObject;
         BOOL pinned=[self pinnedProgramForID:app.bundleIdentifier]!=nil;
@@ -3486,12 +4047,13 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     [view.submenu addItemWithTitle:DL(@"ui.this_mac_s_drives") action:@selector(showComputer:) keyEquivalent:@""].target=self;
     [view.submenu addItemWithTitle:DL(@"ui.connect_to_server") action:@selector(connectToServer:) keyEquivalent:@"k"].target=self;
     [view.submenu addItemWithTitle:DL(@"ui.new_lister") action:@selector(newComputer:) keyEquivalent:@"n"].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.back") action:@selector(goBackActive:) keyEquivalent:@"["].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.go_to_path") action:@selector(focusPathActive:) keyEquivalent:@"l"].target=self;
+    [self addListerNavigationMenuItems:view.submenu];
     NSMenuItem *copy=[view.submenu addItemWithTitle:DL(@"ui.copy_path") action:@selector(copyPathActive:) keyEquivalent:@"c"];
     copy.target=self; copy.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagOption;
     NSMenuItem *edit=[[NSMenuItem alloc] initWithTitle:DL(@"ui.edit") action:nil keyEquivalent:@""];
     [main insertItem:edit atIndex:1]; edit.submenu=[[NSMenu alloc] initWithTitle:DL(@"ui.edit")];
+    [edit.submenu addItem:wbNewFolderMenuItem(self)];
+    [edit.submenu addItem:NSMenuItem.separatorItem];
     [edit.submenu addItemWithTitle:DL(@"ui.cut") action:@selector(cut:) keyEquivalent:@"x"];
     [edit.submenu addItemWithTitle:DL(@"ui.copy") action:@selector(copy:) keyEquivalent:@"c"];
     [edit.submenu addItemWithTitle:DL(@"ui.paste") action:@selector(paste:) keyEquivalent:@"v"];
@@ -3518,7 +4080,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     bar.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin;
     paint(bar,navy,NO); [desktop addSubview:bar];
     [bar addSubview:label(desktopTitle,19,NSFontWeightBold,NSColor.whiteColor,NSMakeRect(18,12,175,25))];
-    NSTextField *ver=label(@"1.0.2  /  Mac",12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
+    NSTextField *ver=label(@"1.0.3  /  Mac",12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
     ver.autoresizingMask=NSViewMinXMargin; [bar addSubview:ver];
 
     self.sidebarScroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(2,dockTop,179,h-51-dockTop)];
@@ -3538,12 +4100,8 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     self.dock=[[SidebarSurface alloc] initWithFrame:NSMakeRect(0,0,dockRailWidth-2,48)];
     paint(self.dock,rgb(218,224,233),NO); self.dockScroll.documentView=self.dock; [desktop addSubview:self.dockScroll];
     [self reloadDock:nil];
-    self.window.mouseBack=^BOOL(DrawerPane *pane){
-        WorkbenchApp *app=weakSelf; Desk *d=app.active;
-        for(Desk *other in app.drawers)if(other.pane==pane){d=other;break;}
-        if(!d)return NO;
-        if(d.history.count){[app promote:d];[d goBack:nil];}
-        return YES;
+    self.window.mouseNavigate=^BOOL(DrawerPane *pane,BOOL forward){
+        return [weakSelf handleHistoryMouseInPane:pane forward:forward];
     };
     self.window.clickedPane=^(DrawerPane *pane){ for(Desk *d in weakSelf.drawers) if(d.pane==pane){[weakSelf promote:d];break;} };
     NSNotificationCenter *nc=NSWorkspace.sharedWorkspace.notificationCenter;
@@ -3979,6 +4537,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     d.pane.safeBottom=[self safeDesktopBottom]; [d.pane constrain]; [self.drawers addObject:d]; [self promote:d];
     __weak WorkbenchApp *weakSelf=self; __weak Desk *weakD=d;
     d.requestTransfer=^(BOOL moving){[weakSelf transferFrom:weakD moving:moving];};
+    d.table.trashKey=^BOOL(BOOL repeated){return [weakSelf trashFromKeyboardIn:weakD repeated:repeated];};
     d.didCopy=^(NSURL *target) {
         for(Desk *other in weakSelf.drawers)
             if(other!=weakD && other.directory.isFileURL &&

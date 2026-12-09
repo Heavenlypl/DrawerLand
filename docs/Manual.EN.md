@@ -1,4 +1,4 @@
-# DrawerLand: User Guide 1.0.2
+# DrawerLand: User Guide 1.0.3
 
 **This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
 
@@ -18,7 +18,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.0.2**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
+This guide covers **DrawerLand 1.0.3**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -62,30 +62,33 @@ Next to the right sidebar you'll find system information such as CPU load, avail
 ### Opening, arranging, and navigating listers
 
 - **Double-click an empty part of the desktop** to open the default lister near the pointer. You can also press `⌘N` or click a drawer.
-- **Drag the title bar** to move a lister. When you bring it close to another lister, the edges gently snap together. Drag an edge or corner to resize it. Double-click the title bar to fill the available space; double-click again to restore the previous size.
+- **Drag the title bar** to move a lister. When placing two listers side by side, alignment favours the nearer horizontal edge: top or bottom. Drag an edge or corner to resize the lister. Double-click the title bar to fill the available space; double-click again to restore the previous size.
 - Click **Name**, **Date Modified**, or **Size** to sort. Click again to reverse the sort order. Columns fit the lister's width. Date and size stay visible when a name is long. Hover over the name to read it in full.
-- **Back** returns to the previous folder and restores the remembered scroll position and selection if those items are still available. If the listing is cached, it appears immediately; a background refresh shouldn't jump to the top. Each lister remembers its own place. **Up** opens the parent folder. A mouse Back button also works.
+- **Back** returns to the previous folder and restores the remembered scroll position and selection if those items are still available. If the listing is cached, it appears immediately; a background refresh shouldn't jump to the top. Each lister remembers its own place. **Forward** reopens the folder you left with **Back**. Press `⌘]` or use your mouse’s Forward button. **Up** opens the parent folder (`⌘↑`). A mouse Back button also works.
 - **While dragging a file or folder**, hover over **Back** or **Up** without releasing the mouse button. The lister navigates immediately, one step at a time, before you drop anything. To take another step with that same button, move the pointer off it and back on. Hovering alone doesn't copy or move files.
-- Paste a path into the field above the list and press Return. `⌘L` focuses that field. `⌥⌘C` copies the path of the selected item or the current folder. `⌘C` copies the files themselves to the clipboard.
+- **Click the path field** to select the entire path. Paste a replacement and press Return. `⌘⇧G` is the **Go to Folder** shortcut. `⌘L` still focuses the path field. `⌥⌘C` copies the path of the selected item or the current folder. `⌘C` copies the files themselves to the clipboard.
+- **Create a folder** with the new-folder icon in a lister or with `⌘⇧N`. The folder goes inside that lister’s current folder, regardless of which lister is marked **TARGET**.
 - To remember a default lister's size and folder, arrange the lister, make it active, and choose **View → Save as Default Lister**. You can also set the folder and size manually in **Settings**, and turn on **Reopen Listers on Launch** to restore your previous layout.
 
 ### Finding, previewing, and inspecting files
 
 Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “Thomas” in “Order for Thomas.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
 
-Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
+Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. If the selected file is only in iCloud, the app requests a download of that file alone, not the entire folder. If you select a different file while it downloads, the earlier preview will not replace your newer selection. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. Press `⌘I` to get info about the selected item. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
 
 ### Copying and moving
 
 **The usual shortcuts:** `⌘C` copies selected files to the clipboard, `⌘X` marks them for moving, and `⌘V` pastes them into the selected lister. You can also drag files between listers, or onto an app that accepts them.
 
-**From one lister to several:** open the source folder and your destination folders. Click **SOURCE** (*ŹRÓDŁO*) in the listers you want to turn into a **TARGET** (*CEL*). Then select the files in the source lister and click **Copy** there. One command copies the files to every marked target. **Move** requires exactly one target. If you haven't marked a target, a message appears near the pointer. It tells you to click **SOURCE** in the destination lister to change it to **TARGET**. DrawerLand doesn't open a folder picker or start the operation. If moving to a different volume isn't available, copy instead and check the result before deleting the original.
+**From one lister to several:** open the source folder and your destination folders. Click **SOURCE** (*ŹRÓDŁO*) in the listers you want to turn into a **TARGET** (*CEL*). Then select the files in the source lister and click the **Copy icon** in its toolbar. One command copies the files to every marked target. To use the **Move** icon, mark exactly one target. Both controls use icons rather than text labels. If you haven't marked a target, a message appears near the pointer. It tells you to click **SOURCE** in the destination lister to change it to **TARGET**. DrawerLand doesn't open a folder picker or start the operation. If moving to a different volume isn't available, copy instead and check the result before deleting the original.
 
 Use the progress bar controls to pause, resume, or cancel a copy. You can keep working in other listers while a transfer runs. That doesn't mean several transfers must write to the disk at the same time. If a name conflicts, you can choose **Replace**, **Skip File** or **Skip Identical** when DrawerLand detects an identical file, or **Cancel**.
 
+**Transfer progress:** the segmented bar shows data transferred and the total size when known (for example, 2.4 GB of 8.1 GB). A separate count shows completed files (for example, 37 of 120 files). When the total byte size is unknown, the bar does not guess the percentage. The file counter does not guess the total file count. The app may still be finalising the write after the data has transferred. Wait for it to finish before disconnecting a drive or share.
+
 **What stays after cancellation?** Each selected item is copied separately, first to a hidden temporary directory on the destination volume. A file or a whole folder appears under its final name only when that item is complete. If you select five folders and click **Cancel** while the fourth is being copied, the first three remain at the destination, the incomplete fourth copy is removed, and copying the fifth never starts. The originals are unchanged. If you only want a break and plan to continue in the same session, choose **Pause**, then **Resume**.
 
-Left-click the Delete button to move the selection to Trash. Right-click it to get a separate confirmation for permanent deletion. On a share that doesn't support Trash, DrawerLand shouldn't fall back to permanent deletion without asking.
+Left-click the Delete button to move the selection to Trash. With the file list active, **Delete** and `⌘Backspace` do the same thing. These keys do not move files to Trash when you are editing the path. Right-click it to get a separate confirmation for permanent deletion. On a share that doesn't support Trash, DrawerLand shouldn't fall back to permanent deletion without asking.
 
 ### Large folders, drives, and network shares
 
@@ -93,9 +96,9 @@ When you open a large folder, DrawerLand can show the filenames before it has ga
 
 **Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
 
-**What about FTP?** DrawerLand doesn't have a built-in FTP or SFTP client yet. If macOS or a separate tool mounts the server as a volume, a lister can use that mounted path. It appears in the shares list if macOS reports it as a network volume. Opening a server in an FTP client doesn't mount a share by itself. [Apple describes read-only FTP access](https://support.apple.com/guide/mac-help/servers-shared-computers-connect-mac-mchlp3015/mac), so don't assume you can upload files that way. This is a limitation, not a guide to setting up a particular FTP server.
+## Settings: hover labels, language, and translations
 
-## Language settings and custom translations
+Labels appear as soon as you hover. In **Settings**, you can toggle labels for lister buttons and labels for drives within listers separately. Both are on by default. These switches do not affect the right-hand bar of running apps.
 
 In **Settings**, select **English** or **Polski**, save, and reopen the app. To add a translation:
 

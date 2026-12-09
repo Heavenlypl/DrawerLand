@@ -1,4 +1,4 @@
-# DrawerLand: instrukcja obsługi 1.0.2
+# DrawerLand: instrukcja obsługi 1.0.3
 
 **To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
 
@@ -18,7 +18,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.0.2**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
+Instrukcja opisuje **DrawerLand 1.0.3**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -62,30 +62,33 @@ Obok prawego paska wyświetlane są informacje o systemie, m.in. obciążenie CP
 ### Otwieranie, układ i nawigacja
 
 - **Dwuklik w wolne miejsce pulpitu** otwiera domyślny lister w pobliżu kursora. Możesz też użyć `⌘N` albo kliknąć szufladę.
-- **Przeciągnij belkę** listera, aby go przesunąć. Przy zbliżeniu do innego listera krawędzie lekko się przyciągają. Rozmiar zmienisz, chwytając krawędź lub róg. Dwuklik w belkę wypełnia dostępny obszar; kolejny przywraca poprzedni rozmiar.
+- **Przeciągnij belkę** listera, aby go przesunąć. Przy układaniu dwóch listerów obok siebie pierwszeństwo ma wyrównanie do bliższej krawędzi poziomej: górnej lub dolnej. Rozmiar zmienisz, chwytając krawędź lub róg. Dwuklik w belkę wypełnia dostępny obszar; kolejny przywraca poprzedni rozmiar.
 - Kliknij nagłówek **Nazwa**, **Data modyfikacji** albo **Rozmiar**, aby sortować. Kliknij ponownie, aby odwrócić kolejność. Kolumny dopasowują się do szerokości listera. Data i rozmiar nie znikają, gdy nazwa jest długa. Pełną nazwę zobaczysz po najechaniu.
-- **Wstecz** wraca do poprzedniego folderu i przywraca zapamiętane przewinięcie oraz zaznaczenie, o ile pozycje są nadal dostępne. Jeśli lista jest w pamięci, zobaczysz ją od razu; odświeżenie w tle nie powinno zrzucać widoku na początek. Każdy lister pamięta własne miejsce. **Wyżej** otwiera folder nadrzędny. Działa też przycisk Wstecz na myszy.
+- **Wstecz** wraca do poprzedniego folderu i przywraca zapamiętane przewinięcie oraz zaznaczenie, o ile pozycje są nadal dostępne. Jeśli lista jest w pamięci, zobaczysz ją od razu; odświeżenie w tle nie powinno zrzucać widoku na początek. Każdy lister pamięta własne miejsce. **Dalej** wraca do folderu opuszczonego przez **Wstecz**; użyj skrótu `⌘]` albo bocznego przycisku Dalej na myszy. **Wyżej** otwiera folder nadrzędny (`⌘↑`). Wstecz działa też z odpowiednim przyciskiem myszy.
 - **Podczas przeciągania** najedź plikiem lub folderem na **Wstecz** albo **Wyżej**, bez puszczania przycisku myszy. Lister od razu wykona jeden krok, bez oczekiwania na upuszczenie. Aby wykonać kolejny krok tym samym przyciskiem, zjedź z niego kursorem i najedź ponownie. Sam najazd niczego nie kopiuje ani nie przenosi.
-- Wklej ścieżkę do pola nad listą i naciśnij Return. `⌘L` przenosi kursor do tego pola. `⌥⌘C` kopiuje ścieżkę zaznaczonej pozycji lub bieżącego folderu, a `⌘C` kopiuje same pliki do schowka.
+- **Kliknij pole ścieżki**, aby zaznaczyć całą ścieżkę. Wklej nową i naciśnij Return. `⌘⇧G` to skrót **Przejdź do folderu**. `⌘L` nadal przenosi kursor do pola ścieżki. `⌥⌘C` kopiuje ścieżkę zaznaczonej pozycji lub bieżącego folderu, a `⌘C` kopiuje same pliki do schowka.
+- **Utwórz folder** ikoną nowego folderu w listerze albo skrótem `⌘⇧N`. Folder powstanie w bieżącym katalogu tego listera, niezależnie od tego, który lister oznaczono jako **CEL**.
 - Aby zapamiętać rozmiar i folder domyślnego listera, ustaw wybrane okno, uaktywnij je i wybierz **Widok → Zapisz jako domyślny lister**. W **Ustawieniach** można też ręcznie wskazać folder i rozmiar oraz zaznaczyć **Otwórz listery przy starcie**, żeby przywracać poprzedni układ.
 
 ### Znajdowanie, podgląd i informacje
 
 Zacznij pisać, kiedy aktywna jest lista plików. Program zaznaczy pasujące nazwy, także gdy szukany fragment jest w środku, np. „Tomasz” w „Zamówienie Tomasz.pdf”. Pierwsze trafienie jest aktywne, pozostałe są zaznaczone innym kolorem. **Tab** przechodzi do następnego trafienia, **Shift+Tab** do poprzedniego, a **Esc** kończy szukanie. To wyszukiwanie na aktualnej liście, nie w całym dysku ani w treści dokumentów.
 
-Zaznacz plik i naciśnij **spację**, aby zobaczyć podgląd Quick Look. Przy otwartym podglądzie strzałki góra i dół zmieniają plik. Prawy klik na liście otwiera menu z poleceniami **Otwórz**, **Otwórz z…**, **Kopiuj**, **Wytnij**, **Wklej**, **Usuń** i **Właściwości**. Pasek u dołu pokazuje liczbę katalogów i plików. Po zaznaczeniu pokazuje, ile czego wybrano i jaki jest rozmiar zaznaczenia, gdy dane są już policzone.
+Zaznacz plik i naciśnij **spację**, aby zobaczyć podgląd Quick Look. Przy otwartym podglądzie strzałki góra i dół zmieniają plik. Jeśli wybrany plik jest tylko w iCloud, aplikacja poprosi o pobranie właśnie tego pliku, nie całego folderu. Jeśli w międzyczasie wybierzesz inny plik, spóźniony podgląd poprzedniego nie zastąpi nowszego. Prawy klik na liście otwiera menu z poleceniami **Otwórz**, **Otwórz z…**, **Kopiuj**, **Wytnij**, **Wklej**, **Usuń** i **Właściwości**. Właściwości zaznaczonej pozycji otworzysz też skrótem `⌘I`. Pasek u dołu pokazuje liczbę katalogów i plików. Po zaznaczeniu pokazuje, ile czego wybrano i jaki jest rozmiar zaznaczenia, gdy dane są już policzone.
 
 ### Kopiowanie i przenoszenie
 
 **Jak w innych aplikacjach:** `⌘C` kopiuje zaznaczone pliki do schowka, `⌘X` oznacza je do przeniesienia, a `⌘V` wkleja je w wybranym listerze. Możesz też przeciągać pliki między listerami lub na aplikację, która przyjmuje takie pliki.
 
-**Z jednego okna do kilku:** otwórz folder źródłowy i foldery docelowe. Kliknij napis **ŹRÓDŁO** na tych listerach, które mają stać się **CELEM**. Potem zaznacz pliki w listerze źródłowym i kliknij **Kopiuj**. Po jednym poleceniu pliki trafią do wszystkich oznaczonych celów. **Przenieś** wymaga jednego celu. Jeśli nie oznaczysz celu, pod kursorem pojawi się komunikat **Nie wybrano celu** z podpowiedzią, żeby kliknąć **ŹRÓDŁO** w listerze docelowym i zmienić je na **CEL**. Program nie otwiera okna wyboru folderu i nie zaczyna operacji. Na innym woluminie, jeśli operacja przeniesienia jest niedostępna, użyj kopiowania i sprawdź wynik przed usunięciem źródła.
+**Z jednego okna do kilku:** otwórz folder źródłowy i foldery docelowe. Kliknij napis **ŹRÓDŁO** na tych listerach, które mają stać się **CELEM**. Potem zaznacz pliki w listerze źródłowym i kliknij **ikonę Kopiuj** w jego pasku. Po jednym poleceniu pliki trafią do wszystkich oznaczonych celów. Aby użyć **ikony Przenieś**, oznacz dokładnie jeden cel. Oba przyciski mają teraz same ikony zamiast napisów. Jeśli nie oznaczysz celu, pod kursorem pojawi się komunikat **Nie wybrano celu** z podpowiedzią, żeby kliknąć **ŹRÓDŁO** w listerze docelowym i zmienić je na **CEL**. Program nie otwiera okna wyboru folderu i nie zaczyna operacji. Na innym woluminie, jeśli operacja przeniesienia jest niedostępna, użyj kopiowania i sprawdź wynik przed usunięciem źródła.
 
 Pasek postępu pozwala wstrzymać i wznowić kopiowanie albo anulować operację. Nadal możesz pracować w innych listerach. Nie oznacza to, że kilka transferów musi zapisywać dane na dysku równocześnie. Przy konflikcie nazw program pyta: **Nadpisz**, **Pomiń plik** albo **Pomiń identyczne**, jeśli wykrył identyczny plik, lub **Anuluj**.
 
+**Postęp transferu:** segmenty paska pokazują przesłane dane i całkowity rozmiar, gdy jest znany (np. 2,4 GB z 8,1 GB). Obok jest osobny licznik ukończonych plików (np. 37 ze 120). Gdy łączna wielkość danych nie jest znana, pasek nie zgaduje procentu. Licznik plików nie zgaduje ich łącznej liczby. Po przesłaniu danych może jeszcze trwać finalizowanie zapisu. Poczekaj na zakończenie, zanim odłączysz dysk lub udział.
+
 **Co zostaje po anulowaniu?** Każda zaznaczona pozycja jest kopiowana osobno, najpierw do ukrytego katalogu tymczasowego na woluminie docelowym. Plik albo cały folder pojawia się pod docelową nazwą dopiero po ukończeniu tej pozycji. Jeśli kopiujesz pięć osobno zaznaczonych folderów i klikniesz **Anuluj** w trakcie czwartego, pierwsze trzy zostaną w celu, niepełna kopia czwartego zostanie usunięta, a piąty nie zacznie się kopiować. Oryginały nie zmieniają się. Jeśli chcesz tylko zrobić przerwę i dokończyć później w tej samej sesji, wybierz **Pauza**, a potem **Wznów**.
 
-Lewy klik na przycisku usuwania przenosi zaznaczenie do Kosza. Prawy klik otwiera osobne potwierdzenie trwałego usunięcia. Na udziale, który nie pozwala użyć Kosza, aplikacja nie powinna bez pytania przejść na usuwanie trwałe.
+Lewy klik na przycisku usuwania przenosi zaznaczenie do Kosza. Kiedy aktywna jest lista plików, tak samo działają **Delete** i `⌘Backspace`. Podczas edytowania ścieżki klawisze te nie przenoszą plików do Kosza. Prawy klik otwiera osobne potwierdzenie trwałego usunięcia. Na udziale, który nie pozwala użyć Kosza, aplikacja nie powinna bez pytania przejść na usuwanie trwałe.
 
 ### Duże foldery, dyski i sieć
 
@@ -93,9 +96,9 @@ Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszy
 
 **Połącz z serwerem** (`⌘K`) korzysta z macOS. Możesz też zrobić to w Finderze i wrócić do DrawerLand. Po zamontowaniu udziału, np. SMB, zobaczysz go w sekcji **Udziały sieciowe** oraz w skrótach do napędów w listerze. Jeśli skrót `⌘K` nie otwiera okna z DrawerLand, zrób to w Finderze albo zezwól aplikacji na tę czynność w **Ustawienia systemowe → Prywatność i ochrona → Dostępność**.
 
-**A co z FTP?** DrawerLand nie ma na razie własnego klienta FTP ani SFTP. Jeśli macOS lub zewnętrzne narzędzie zamontuje serwer jako wolumin, lister może korzystać z jego zamontowanej ścieżki. Na liście udziałów pojawi się, jeśli system zgłosi go jako wolumin sieciowy. Samo otwarcie serwera w kliencie FTP nie tworzy takiego udziału. [Apple opisuje dostęp FTP tylko do odczytu](https://support.apple.com/guide/mac-help/servers-shared-computers-connect-mac-mchlp3015/mac), więc nie zakładaj, że da się w ten sposób wysyłać pliki. To ograniczenie, nie instrukcja konfiguracji FTP dla konkretnego serwera.
+## Ustawienia: etykiety, język i tłumaczenia
 
-## Ustawienia języka i własne tłumaczenia
+Etykiety pojawiają się od razu po najechaniu kursorem. W **Ustawieniach** możesz osobno włączyć lub wyłączyć etykiety przycisków listera i etykiety napędów w listerze. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
 
 W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikację ponownie. Aby dodać tłumaczenie:
 
@@ -103,4 +106,3 @@ W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikac
 2. Przetłumacz wartości wewnątrz sekcji `strings`. Możesz dać plik agentowi AI z poleceniem: „Przetłumacz tylko teksty. Zachowaj klucze, układ JSON, wersję schematu i znaczniki takie jak `%@`, `%lu` czy `%%`”.
 3. Wybierz **Importuj tłumaczenie**, wskaż plik i wpisz nazwę języka.
 4. Kliknij **Zapisz** i otwórz aplikację ponownie. Brakujące teksty pozostaną po angielsku. Przy błędnym pliku importer wskaże problem, a obecny język zostanie bez zmian. Systemowe okna macOS mogą nadal używać języka ustawionego w systemie.
-
