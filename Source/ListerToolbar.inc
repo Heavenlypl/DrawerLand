@@ -50,7 +50,7 @@ static BOOL wbListerHintsEnabled(NSUserDefaults *defaults,NSString *key) {
     hint.alignment=NSTextAlignmentCenter; hint.lineBreakMode=NSLineBreakByTruncatingTail;
     [hint setAccessibilityElement:NO];
     self.hoverLabel=hint;
-    paint(hint,rgb(40,49,68),NO);
+    wbThemePaint(hint,wbThemeColor(WBThemeToolbarHint),NO);
     [host addSubview:hint positioned:NSWindowAbove relativeTo:nil];
 }
 -(void)clearHover {

@@ -1,4 +1,12 @@
-# DrawerLand: instrukcja obsługi 1.0.3
+# DrawerLand: instrukcja obsługi 1.0.4
+
+## Zanim zaczniesz
+
+Dołożyłem wszelkich starań, żeby DrawerLand działał poprawnie, ale to wczesne wydanie. Program udostępniam w obecnym stanie, bez gwarancji bezbłędnego działania, przydatności do konkretnego celu ani zachowania danych. Korzystasz z niego na własne ryzyko w zakresie dopuszczalnym przez prawo. Nie ogranicza to praw, których nie można wyłączyć.
+
+Przed pracą na ważnych danych zrób kopię zapasową. Kopiowanie, przenoszenie i trwałe usuwanie, zwłaszcza na udziałach sieciowych, najpierw sprawdź na plikach testowych.
+
+Jeśli masz obraz DMG, otwórz go i przeciągnij ikonę DrawerLand na skrót **Applications / Aplikacje**. Potem wysuń obraz i uruchom program z folderu Aplikacje. Ta paczka jest dla Maców z Apple Silicon i nie ma notaryzacji Apple.
 
 **To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
 
@@ -18,7 +26,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.0.3**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
+Instrukcja opisuje **DrawerLand 1.0.4**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -34,6 +42,8 @@ Lewy panel jest Twoją półką ze skrótami. Zamknięcie lub uruchomienie progr
 Przypinasz całą aplikację, nie konkretny dokument ani kartę w przeglądarce. Jeżeli strona jest już osobną aplikacją Safari, można ją przypiąć tak jak inne programy. Aby usunąć skrót, kliknij go prawym przyciskiem i wybierz **Odepnij skrót**. Nie odinstalowuje to programu.
 
 Aby zmienić kolejność, chwyć przypięty skrót na lewym panelu i przeciągnij go w górę lub w dół wśród pozostałych przypiętych programów. Upuść go w nowym miejscu. Kolejność zostanie zapamiętana. Nie zmieniasz w ten sposób alfabetycznej listy uruchomionych aplikacji po prawej.
+
+**Aplikacje Safari:** na macOS Sonoma 14 lub nowszym otwórz stronę w Safari, wybierz **Plik → Dodaj do Docka**, nadaj nazwę i kliknij **Dodaj**. Uruchom nową aplikację, a potem przypnij ją z prawego paska DrawerLand do lewego panelu. Więcej: [instrukcja Apple](https://support.apple.com/pl-pl/104996).
 
 ### Przypisz lub zmień szufladę
 
@@ -66,15 +76,19 @@ Obok prawego paska wyświetlane są informacje o systemie, m.in. obciążenie CP
 - Kliknij nagłówek **Nazwa**, **Data modyfikacji** albo **Rozmiar**, aby sortować. Kliknij ponownie, aby odwrócić kolejność. Kolumny dopasowują się do szerokości listera. Data i rozmiar nie znikają, gdy nazwa jest długa. Pełną nazwę zobaczysz po najechaniu.
 - **Wstecz** wraca do poprzedniego folderu i przywraca zapamiętane przewinięcie oraz zaznaczenie, o ile pozycje są nadal dostępne. Jeśli lista jest w pamięci, zobaczysz ją od razu; odświeżenie w tle nie powinno zrzucać widoku na początek. Każdy lister pamięta własne miejsce. **Dalej** wraca do folderu opuszczonego przez **Wstecz**; użyj skrótu `⌘]` albo bocznego przycisku Dalej na myszy. **Wyżej** otwiera folder nadrzędny (`⌘↑`). Wstecz działa też z odpowiednim przyciskiem myszy.
 - **Podczas przeciągania** najedź plikiem lub folderem na **Wstecz** albo **Wyżej**, bez puszczania przycisku myszy. Lister od razu wykona jeden krok, bez oczekiwania na upuszczenie. Aby wykonać kolejny krok tym samym przyciskiem, zjedź z niego kursorem i najedź ponownie. Sam najazd niczego nie kopiuje ani nie przenosi.
-- **Kliknij pole ścieżki**, aby zaznaczyć całą ścieżkę. Wklej nową i naciśnij Return. `⌘⇧G` to skrót **Przejdź do folderu**. `⌘L` nadal przenosi kursor do pola ścieżki. `⌥⌘C` kopiuje ścieżkę zaznaczonej pozycji lub bieżącego folderu, a `⌘C` kopiuje same pliki do schowka.
-- **Utwórz folder** ikoną nowego folderu w listerze albo skrótem `⌘⇧N`. Folder powstanie w bieżącym katalogu tego listera, niezależnie od tego, który lister oznaczono jako **CEL**.
+- **Kliknij pole ścieżki**, aby zaznaczyć całą ścieżkę. Od razu użyj `⌘C`, żeby skopiować tekst ścieżki, albo wklej nową i naciśnij Return. `⌘⇧G` to skrót **Przejdź do folderu**. `⌘L` nadal przenosi kursor do pola ścieżki. `⌥⌘C` kopiuje ścieżkę zaznaczonej pozycji lub bieżącego folderu, a `⌘C` kopiuje same pliki do schowka.
+- **Utwórz folder** ikoną nowego folderu w listerze albo skrótem `⌘⇧N`. Wpisz nazwę w małym polu w listerze; Return tworzy folder, Esc anuluje. Folder powstanie w bieżącym katalogu tego listera, niezależnie od tego, który lister oznaczono jako **CEL**.
 - Aby zapamiętać rozmiar i folder domyślnego listera, ustaw wybrane okno, uaktywnij je i wybierz **Widok → Zapisz jako domyślny lister**. W **Ustawieniach** można też ręcznie wskazać folder i rozmiar oraz zaznaczyć **Otwórz listery przy starcie**, żeby przywracać poprzedni układ.
+
+**Otwieranie podczas przeciągania:** przytrzymaj plik nad ikoną udziału lub nad folderem w dowolnym listerze. Cel otworzy się po krótkim najazdzie. Możesz tak zejść poziom po poziomie; kopiowanie rusza dopiero po upuszczeniu. Na **Wstecz** i **Wyżej** reakcja pozostaje natychmiastowa.
 
 ### Znajdowanie, podgląd i informacje
 
 Zacznij pisać, kiedy aktywna jest lista plików. Program zaznaczy pasujące nazwy, także gdy szukany fragment jest w środku, np. „Tomasz” w „Zamówienie Tomasz.pdf”. Pierwsze trafienie jest aktywne, pozostałe są zaznaczone innym kolorem. **Tab** przechodzi do następnego trafienia, **Shift+Tab** do poprzedniego, a **Esc** kończy szukanie. To wyszukiwanie na aktualnej liście, nie w całym dysku ani w treści dokumentów.
 
 Zaznacz plik i naciśnij **spację**, aby zobaczyć podgląd Quick Look. Przy otwartym podglądzie strzałki góra i dół zmieniają plik. Jeśli wybrany plik jest tylko w iCloud, aplikacja poprosi o pobranie właśnie tego pliku, nie całego folderu. Jeśli w międzyczasie wybierzesz inny plik, spóźniony podgląd poprzedniego nie zastąpi nowszego. Prawy klik na liście otwiera menu z poleceniami **Otwórz**, **Otwórz z…**, **Kopiuj**, **Wytnij**, **Wklej**, **Usuń** i **Właściwości**. Właściwości zaznaczonej pozycji otworzysz też skrótem `⌘I`. Pasek u dołu pokazuje liczbę katalogów i plików. Po zaznaczeniu pokazuje, ile czego wybrano i jaki jest rozmiar zaznaczenia, gdy dane są już policzone.
+
+**Właściwości** (`⌘I`) pokazują nazwę, typ i rozmiar każdej zaznaczonej pozycji (np. „Obraz dysku (DMG)” albo „Obraz JPEG”), a na dole ich łączny rozmiar. Jeśli jakiegoś rozmiaru nie udało się odczytać, podana jest suma znanych rozmiarów. Okno w tle pozostaje widoczne.
 
 ### Kopiowanie i przenoszenie
 
@@ -90,13 +104,25 @@ Pasek postępu pozwala wstrzymać i wznowić kopiowanie albo anulować operację
 
 Lewy klik na przycisku usuwania przenosi zaznaczenie do Kosza. Kiedy aktywna jest lista plików, tak samo działają **Delete** i `⌘Backspace`. Podczas edytowania ścieżki klawisze te nie przenoszą plików do Kosza. Prawy klik otwiera osobne potwierdzenie trwałego usunięcia. Na udziale, który nie pozwala użyć Kosza, aplikacja nie powinna bez pytania przejść na usuwanie trwałe.
 
+**Usuń przez przeciągnięcie:** upuść plik na ikonę **Usuń**, aby przenieść go do Kosza. Sam najazd nic nie usuwa. Na udziale bez Kosza pojawia się jedno potwierdzenie trwałego usunięcia; domyślną opcją jest **Anuluj**.
+
+Licznik kopiowania pokazuje też każdy skończony plik wewnątrz folderu. W czasie pracy odróżnia kopie tymczasowe od tych zapisanych pod docelową nazwą; po anulowaniu podsumowanie liczy tylko pliki, które zostały w celu.
+
 ### Duże foldery, dyski i sieć
 
 Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszystkich szczegółów. Powrót do zapamiętanego folderu korzysta z ostatniej listy, a program sprawdza zmiany w tle. Rozmiary katalogów mogą pojawić się później. Ostatnia znana lista nie jest gwarancją, że odłączony udział nadal jest dostępny. Gdy potrzebujesz sprawdzić zmiany od razu, wybierz **Odśwież** lub `⌘R`.
 
 **Połącz z serwerem** (`⌘K`) korzysta z macOS. Możesz też zrobić to w Finderze i wrócić do DrawerLand. Po zamontowaniu udziału, np. SMB, zobaczysz go w sekcji **Udziały sieciowe** oraz w skrótach do napędów w listerze. Jeśli skrót `⌘K` nie otwiera okna z DrawerLand, zrób to w Finderze albo zezwól aplikacji na tę czynność w **Ustawienia systemowe → Prywatność i ochrona → Dostępność**.
 
+**Dyski i udziały:** dysk systemowy jest oddzielony od pozostałych dysków fizycznych. Pod fizycznymi znajdziesz osobną sekcję **Udziały**. Wszystkie paski mają tę samą długość.
+
+**Odmontowanie udziału:** kliknij małą ikonę wysuwania przy udziale w prawym panelu albo kliknij udział prawym przyciskiem po lewej i wybierz **Odmontuj udział**. Jeśli trwa operacja na plikach, zakończ ją lub anuluj przed odłączeniem.
+
+Panel **Sieć** pokazuje stan Wi-Fi i Ethernetu, adres IP oraz prędkość aktywnego łącza, jeśli macOS ją udostępnia. Przycisk **Speedtest** mierzy osobno opóźnienie, pobieranie i wysyłanie do wskazanego przez Ciebie serwera LibreSpeed. Wybierz gotowy serwer z listy albo **Własny serwer**, żeby podać adres backendu i zakres LAN lub Internet. Naciśnij **Start** dopiero po wyborze; przy serwerze publicznym jego operator widzi Twój adres IP. Test można anulować. Sam podgląd sieci nie uruchamia testu.
+
 ## Ustawienia: etykiety, język i tłumaczenia
+
+W **Ustawieniach** wybierzesz jasny, ciemny albo systemowy wygląd. Ustawisz też zwłokę otwierania folderów i udziałów podczas przeciągania (domyślnie 0,5 s). Nie dotyczy to przycisków **Wstecz**, **Wyżej** ani upuszczenia na **Usuń**.
 
 Etykiety pojawiają się od razu po najechaniu kursorem. W **Ustawieniach** możesz osobno włączyć lub wyłączyć etykiety przycisków listera i etykiety napędów w listerze. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
 

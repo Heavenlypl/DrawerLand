@@ -1,12 +1,14 @@
 # DrawerLand
 
+[Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon
+
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md)
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
 **Click the desktop and you're back to your files. No closing, minimizing, or moving windows to another Space.**
 
-Open apps wait behind the DrawerLand desktop. Need an app? Click its icon in the right-hand sidebar or the macOS Dock to bring it forward. Want to get back to your files? Click an empty spot on the desktop. Your apps drop behind it, and only your open file manager windows, or *listers*, stay in view. Right where you left them. One click instead of tidying up windows.
+Open apps wait behind the DrawerLand desktop. Need an app? Click its pinned shortcut in the left sidebar, or use the right-hand bar of running apps or the macOS Dock. Want to get back to your files? Click an empty spot on the desktop. Your apps drop behind it, and only your open file manager windows, or *listers*, stay in view. Right where you left them. One click instead of tidying up windows.
 
 ![DrawerLand desktop with four open file manager windows](screenshots/01-listers.jpg)
 
@@ -23,6 +25,16 @@ Bring up just the windows you need for the task at hand, then click the desktop 
 It's the Amiga and Directory Opus way of working, brought to the Mac: **files at hand, apps one click away.** It's also the result of 30 years of using computers and working across operating systems. I kept the bits that were fastest, easiest, and most useful in everyday work.
 
 For setup and step-by-step instructions, see the [English user guide](docs/Manual.EN.md).
+
+### Make a Safari web app
+
+I recommend turning the websites you use every day into separate apps. In Safari on macOS Sonoma 14 or later, open a site, choose **File → Add to Dock**, name it, and click **Add**. Launch the new app, right-click its icon on DrawerLand’s right-hand bar and select **Pin to Left Sidebar**. Now it’s one click away. [Apple’s Safari guide](https://support.apple.com/en-us/104996).
+
+### Give yourself time to find your way
+
+DrawerLand takes a change of habit and an open mind. If it feels unfamiliar, try a few different lister layouts and see what works for you. Start with the fast filename search in the current folder: type “Thomas” to highlight “Order for Thomas.pdf”, then press **Tab** to cycle through matches without leaving the folder. Try it next to Finder and see which one lets you get on with your work.
+
+If something gets in your way, or you have an idea that would save a few clicks, [tell me on GitHub](https://github.com/Heavenlypl/DrawerLand/issues/new). I’m happy to add things that make work easier. Animations, shadows and wallpaper settings aren’t in that queue. ;-) I hope you find a way of working with DrawerLand that feels like yours.
 
 ### Make DrawerLand speak your language
 
@@ -44,17 +56,27 @@ DrawerLand to inne spojrzenie na macOS i jego Findera. Powstał po to, żeby szy
 
 **Klikasz w pulpit i wracasz do plików. Bez zamykania, minimalizowania i odsyłania okien na inne biurka.**
 
-W DrawerLand otwarte programy czekają pod pulpitem. Potrzebujesz któregoś? Klikasz jego ikonę na prawym pasku albo w systemowym Docku i masz go na wierzchu. Chcesz wrócić do plików? Klikasz w wolne miejsce na pulpicie. Programy chowają się pod nim, a na wierzchu zostają tylko otwarte listery, czyli okna menedżera plików. Dokładnie tam, gdzie je zostawiłeś. Jeden klik zamiast sprzątania okien.
+W DrawerLand otwarte programy czekają pod pulpitem. Potrzebujesz któregoś? Klikasz jego skrót w lewym panelu, ikonę na prawym pasku uruchomionych programów albo w systemowym Docku i masz go na wierzchu. Chcesz wrócić do plików? Klikasz w wolne miejsce na pulpicie. Programy chowają się pod nim, a na wierzchu zostają tylko otwarte listery, czyli okna menedżera plików. Dokładnie tam, gdzie je zostawiłeś. Jeden klik zamiast sprzątania okien.
 
 DrawerLand najlepiej sprawdza się na monitorze o wysokiej rozdzielczości, kiedy masz miejsce na kilka okien i kawałek wolnego pulpitu. Jeśli zwykle pracujesz w oknach, tu od razu poczujesz różnicę. Jeśli każdą aplikację zawsze otwierasz na pełnym ekranie, to raczej nie jest rozwiązanie dla Ciebie.
 
 Menedżer plików jest szybki, szczególnie tam, gdzie zwykle zaczyna się czekanie: w dużych katalogach i na udziałach sieciowych. Najpierw pokazuje nazwy, żeby można było od razu działać. Daty i rozmiary uzupełnia w tle. Kiedy wracasz do katalogu, od razu widzisz zapamiętaną listę, a DrawerLand sprawdza, co się zmieniło, i aktualizuje ją w tle.
 
-**Z jednego okna skopiujesz pliki do kilku katalogów naraz, jednym poleceniem.** Kopiowanie możesz wstrzymać i wznowić, a w trakcie transferu dalej przeglądać inne katalogi. Całość jest pomyślana tak, żeby klikać jak najmniej, a kiedy już trzeba w coś kliknąć, nie celować w malutki guziczek. Nie musisz już minimalizować okien aplikacji. Wystarczy kliknąć w wolne miejsce na pulpicie, aby wszystkie otwarte apki wpadły pod DrawerLand. A potem z panelu po prawej lub Docka wyciągasz te, których aktualnie potrzebujesz do zadania, nad którym siedzisz.
+**Z jednego okna skopiujesz pliki do kilku katalogów naraz, jednym poleceniem.** Kopiowanie możesz wstrzymać i wznowić, a w trakcie transferu dalej przeglądać inne katalogi. Całość jest pomyślana tak, żeby klikać jak najmniej, a kiedy już trzeba w coś kliknąć, nie celować w malutki guziczek. Nie musisz już minimalizować okien aplikacji. Wystarczy kliknąć w wolne miejsce na pulpicie, aby wszystkie otwarte apki wpadły pod DrawerLand. A potem przywołujesz z lewego panelu, prawego paska lub Docka tylko te programy, których potrzebujesz.
 
 **Lewy panel nie zmienia się sam.** Szuflady i przypięte programy (również aplikacje z Safari) nie przeskakują ani nie znikają. Klikasz w to samo miejsce i zawsze otwierasz ten sam folder albo program, dopóki sam nie zmienisz skrótu. Jedyny wyjątek to osobna lista udziałów sieciowych: aktualizuje się po ich podłączeniu lub odmontowaniu.
 
 To sposób pracy z Amigi i Directory Opusa przeniesiony na Maca: **pliki pod ręką, programy o klik dalej**. To też suma 30 lat codziennej pracy z komputerami i różnymi systemami operacyjnymi. Wybrałem z nich to, co najlepsze, najszybsze i najwygodniejsze.
+
+### Strony, do których często wracasz? Zrób z nich aplikacje Safari
+
+Polecam ten sposób pracy. W Safari na macOS Sonoma 14 lub nowszym otwórz stronę, wybierz **Plik → Dodaj do Docka**, nadaj jej nazwę i kliknij **Dodaj**. Uruchom nową aplikację, kliknij jej ikonę prawym przyciskiem na prawym pasku DrawerLand i wybierz **Przypnij po lewej**. Od tej pory masz ją pod jednym kliknięciem. [Instrukcja Apple](https://support.apple.com/pl-pl/104996).
+
+### Daj sobie chwilę na zmianę przyzwyczajeń
+
+DrawerLand wymaga otwartego podejścia. Nie zrażaj się, jeśli na początku odruchowo szukasz rzeczy tam, gdzie miał je Finder. Poeksperymentuj z układem listerów i znajdź swój sposób pracy. Na początek wypróbuj szybkie wyszukiwanie w folderze: wpisz „Tomasz”, a DrawerLand podświetli również „Zamówienie Tomasz.pdf”. **Tabem** przechodzisz po trafieniach, bez opuszczania folderu. Sprawdź obok Findera, w którym szybciej dojdziesz do pliku.
+
+Jeśli coś utrudnia Ci pracę albo masz pomysł, jak oszczędzić kilka kliknięć, [opisz to na GitHubie](https://github.com/Heavenlypl/DrawerLand/issues/new). Chętnie dodam rzeczy, które naprawdę poprawiają wygodę pracy. Animacje, cienie i tapety nie stoją w tej kolejce. ;-) Życzę każdemu, żeby znalazł w DrawerLand swój sposób pracy.
 
 ### DrawerLand w Twoim języku
 

@@ -25,6 +25,7 @@ static NSURL *sub(NSURL *parent,NSString *name) {
 int main(int argc,char **argv) {
     @autoreleasepool {
         if(argc!=2)return 2;
+        DLStart(@"en");
         NSURL *temp=[NSURL fileURLWithPath:@(argv[1]) isDirectory:YES];
         NSURL *source=sub(temp,@"source"),*target1=sub(temp,@"target1"),*target2=sub(temp,@"target2");
         NSFileManager *fm=NSFileManager.defaultManager;
@@ -44,23 +45,27 @@ int main(int argc,char **argv) {
         }
         WBCancelAfterWriteJob *job=[WBCancelAfterWriteJob new];
         job.total=10;
-        NSDictionary *plan=wbBuildTransferPlan(roots,2,job);
+        wbBuildTransferPlan(roots,2,job);
         REQUIRE(job.transfer.known && job.transfer.filesTotal==20 && job.transfer.planned==20*buffer.length);
+        // Change the tree after preflight: count callbacks from real output, not the estimate.
+        NSURL *empty=sub(roots[2],@"empty-after-preflight"),*link=sub(roots[2],@"link-to-hidden");
+        REQUIRE([NSData.data writeToURL:empty options:0 error:&e]);
+        REQUIRE(symlink(".hidden",link.fileSystemRepresentation)==0);
         for(NSUInteger i=0;i<5;i++){
             NSURL *folder=roots[i];
             REQUIRE(copyOneWithDecision(folder,target1,job,NULL,&e));
-            wbTransferResolved(job,1,plan[folder]);
+            wbTransferResolved(job,1);
             if(job.bytes!=(i+1)*buffer.length*2)fprintf(stderr,"observed %llu, expected %lu\n",job.bytes,(unsigned long)((i+1)*buffer.length*2));
             REQUIRE(job.bytes==(i+1)*buffer.length*2);
         }
         for(NSUInteger i=0;i<3;i++){
             NSURL *folder=roots[i];
             REQUIRE(copyOneWithDecision(folder,target2,job,NULL,&e));
-            wbTransferResolved(job,1,plan[folder]);
+            wbTransferResolved(job,1);
         }
-        REQUIRE(job.transfer.filesDone==16 && job.transfer.succeeded==8 && job.sawFinalizing);
+        REQUIRE(job.transfer.filesDone==20 && !job.transfer.filesStaged && job.transfer.succeeded==8 && job.sawFinalizing);
         unsigned long long before=job.bytes;
-        job.cancelAbove=before+256*1024;
+        job.cancelAbove=before+buffer.length+256*1024;
         job.pausedSignal=dispatch_semaphore_create(0);
         __block NSURL *cancelledResult=nil;
         dispatch_semaphore_t finished=dispatch_semaphore_create(0);
@@ -71,11 +76,12 @@ int main(int argc,char **argv) {
         });
         REQUIRE(dispatch_semaphore_wait(job.pausedSignal,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
         REQUIRE(job.paused && !wbFileExists(sub(target2,@"3")));
+        REQUIRE(job.transfer.filesStaged==1 && job.transfer.filesDone==20);
         REQUIRE(dispatch_semaphore_wait(finished,dispatch_time(DISPATCH_TIME_NOW,50*NSEC_PER_MSEC))!=0);
         [job cancelJob];
         REQUIRE(dispatch_semaphore_wait(finished,dispatch_time(DISPATCH_TIME_NOW,5*NSEC_PER_SEC))==0);
         REQUIRE(!cancelledResult);
-        wbTransferResolved(job,0,plan[roots[3]]);
+        wbTransferResolved(job,0);
         REQUIRE(job.cancelled && job.discardedStaging && job.bytes>before);
         for(NSInteger i=0;i<5;i++){
             NSString *name=[@(i) stringValue];
@@ -84,11 +90,27 @@ int main(int argc,char **argv) {
         }
         for(NSString *name in [fm contentsOfDirectoryAtPath:target2.path error:&e])
             REQUIRE(![name hasPrefix:@".workbench-copy-"]);
-        REQUIRE(job.transfer.succeeded==8 && job.transfer.filesDone==16 && job.transfer.failed==0);
+        REQUIRE(job.transfer.succeeded==8 && job.transfer.filesDone==20 && job.transfer.failed==0);
+        REQUIRE(!job.transfer.filesStaged);
+        NSString *summary=wbTransferSummary(job.transfer,YES,YES);
+        REQUIRE([summary containsString:@"Files kept: 20"] && ![summary containsString:@"21"]);
+        WBCopyJob *top=[WBCopyJob new];
+        REQUIRE(copyOneWithDecision(empty,target2,top,NULL,&e));
+        wbTransferResolved(top,1);
+        REQUIRE(top.transfer.filesDone==1 && !top.transfer.filesStaged);
+        REQUIRE(copyOneWithDecision(sub(roots[2],@".hidden"),target2,top,NULL,&e));
+        wbTransferResolved(top,1);
+        REQUIRE(top.transfer.filesDone==2 && !top.transfer.filesStaged);
         WBCopyJob *outcomes=[WBCopyJob new];
         outcomes.total=2;
-        wbTransferResolved(outcomes,2,nil);
-        wbTransferResolved(outcomes,0,nil);
+        wbTransferResolved(outcomes,2);
+        // Reject publication after copying files (full staging, existing target).
+        WBCopyJob *failed=[WBCopyJob new];
+        REQUIRE(!copyOneWithDecision(roots[2],target2,failed,NULL,&e));
+        REQUIRE(failed.transfer.filesStaged==4);
+        wbTransferResolved(failed,0);
+        REQUIRE(failed.transfer.filesDone==0 && failed.transfer.filesStaged==0 && failed.transfer.failed==1);
+        wbTransferResolved(outcomes,0);
         REQUIRE(outcomes.transfer.succeeded==0 && outcomes.transfer.skipped==1 && outcomes.transfer.failed==1);
         WBTransferProgress w={.total=2,.succeeded=1,.moving=YES};
         REQUIRE(wbTransferFraction(w)==.5);

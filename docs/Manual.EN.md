@@ -1,4 +1,12 @@
-# DrawerLand: User Guide 1.0.3
+# DrawerLand: User Guide 1.0.4
+
+## Before you start
+
+I’ve taken care to make DrawerLand work reliably, but this is an early release. It is provided as is, without any guarantee of error-free operation, fitness for a particular purpose, or protection against data loss. You use it at your own risk to the extent permitted by law. This does not limit any rights that cannot be waived.
+
+Back up important data before using the app. Try copying, moving, and permanently deleting test files first, especially on network shares.
+
+If you have the DMG, open it and drag the DrawerLand icon onto the **Applications** shortcut. Then eject the disk image and launch DrawerLand from Applications. This package is for Apple Silicon Macs and is not notarized by Apple.
 
 **This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
 
@@ -18,7 +26,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.0.3**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
+This guide covers **DrawerLand 1.0.4**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -34,6 +42,8 @@ The left sidebar is your shelf of shortcuts. Opening or closing apps doesn't rea
 You pin the app itself, not a document or a browser tab. If you've already saved a website as a separate Safari web app, you can pin it like any other app. To remove a shortcut, right-click it and choose **Unpin Shortcut**. This doesn't uninstall the app.
 
 To reorder your pinned shortcuts, grab one in the left sidebar and drag it up or down among the other pinned apps. Drop it in the new position. DrawerLand remembers the order. The alphabetical list of running apps on the right stays as it was.
+
+**Safari web apps:** on macOS Sonoma 14 or later, open the site in Safari, choose **File → Add to Dock**, name it, and click **Add**. Launch the new app and pin it from DrawerLand’s right-hand bar to the left sidebar. See [Apple’s guide](https://support.apple.com/en-us/104996).
 
 ### Assign or change a drawer
 
@@ -66,15 +76,19 @@ Next to the right sidebar you'll find system information such as CPU load, avail
 - Click **Name**, **Date Modified**, or **Size** to sort. Click again to reverse the sort order. Columns fit the lister's width. Date and size stay visible when a name is long. Hover over the name to read it in full.
 - **Back** returns to the previous folder and restores the remembered scroll position and selection if those items are still available. If the listing is cached, it appears immediately; a background refresh shouldn't jump to the top. Each lister remembers its own place. **Forward** reopens the folder you left with **Back**. Press `⌘]` or use your mouse’s Forward button. **Up** opens the parent folder (`⌘↑`). A mouse Back button also works.
 - **While dragging a file or folder**, hover over **Back** or **Up** without releasing the mouse button. The lister navigates immediately, one step at a time, before you drop anything. To take another step with that same button, move the pointer off it and back on. Hovering alone doesn't copy or move files.
-- **Click the path field** to select the entire path. Paste a replacement and press Return. `⌘⇧G` is the **Go to Folder** shortcut. `⌘L` still focuses the path field. `⌥⌘C` copies the path of the selected item or the current folder. `⌘C` copies the files themselves to the clipboard.
-- **Create a folder** with the new-folder icon in a lister or with `⌘⇧N`. The folder goes inside that lister’s current folder, regardless of which lister is marked **TARGET**.
+- **Click the path field** to select the entire path. Press `⌘C` to copy the path text right away, or paste a replacement and press Return. `⌘⇧G` is the **Go to Folder** shortcut. `⌘L` still focuses the path field. `⌥⌘C` copies the path of the selected item or the current folder. `⌘C` copies the files themselves to the clipboard.
+- **Create a folder** with the new-folder icon in a lister or with `⌘⇧N`. Type into the small field in the lister; Return creates it, Esc cancels. The folder goes inside that lister’s current folder, regardless of which lister is marked **TARGET**.
 - To remember a default lister's size and folder, arrange the lister, make it active, and choose **View → Save as Default Lister**. You can also set the folder and size manually in **Settings**, and turn on **Reopen Listers on Launch** to restore your previous layout.
+
+**Open folders while dragging:** hold a file over a network-share icon or a folder in any lister. The hovered destination opens after a short delay. Keep hovering to step into subfolders; copying starts only when you drop. **Back** and **Up** still act immediately.
 
 ### Finding, previewing, and inspecting files
 
 Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “Thomas” in “Order for Thomas.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
 
 Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. If the selected file is only in iCloud, the app requests a download of that file alone, not the entire folder. If you select a different file while it downloads, the earlier preview will not replace your newer selection. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. Press `⌘I` to get info about the selected item. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
+
+**Get Info** (`⌘I`) shows each selected item’s name, type and size (e.g. “Disk image (DMG)” or “JPEG image”), followed by their total size. If some sizes are unavailable, it shows the known total instead. The lister underneath remains visible.
 
 ### Copying and moving
 
@@ -90,13 +104,25 @@ Use the progress bar controls to pause, resume, or cancel a copy. You can keep w
 
 Left-click the Delete button to move the selection to Trash. With the file list active, **Delete** and `⌘Backspace` do the same thing. These keys do not move files to Trash when you are editing the path. Right-click it to get a separate confirmation for permanent deletion. On a share that doesn't support Trash, DrawerLand shouldn't fall back to permanent deletion without asking.
 
+**Drag to Trash:** drop a file on the **Delete** icon to move it to Trash. Hovering alone does nothing. If the share has no Trash, you get a single prompt to delete permanently, with **Cancel** selected by default.
+
+The copy counter includes each file completed inside a folder. During a copy it distinguishes temporary files from those saved under their final names; after cancellation it counts only what stayed at the destination.
+
 ### Large folders, drives, and network shares
 
 When you open a large folder, DrawerLand can show the filenames before it has gathered all the details. Returning to a known folder uses the last available listing while DrawerLand checks for changes in the background. Folder sizes can take a little longer to appear. A cached listing doesn't mean a disconnected share is still available. To check for changes right away, choose **Refresh** or press `⌘R`.
 
 **Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
 
+**Disks and shares:** the system disk is separate from other physical disks. Below the physical disks is a separate **Shares** section. All disk bars are the same length.
+
+**Unmount a share:** click the small eject icon next to a share in the right-hand status panel, or right-click it under **Network Shares** on the left and choose **Unmount Share**. Finish or cancel active file operations before disconnecting.
+
+The **Network** panel shows the Wi‑Fi and Ethernet status, IP address and active link rate when macOS reports it. **Speedtest** separately measures latency, download and upload to a LibreSpeed server you choose. Pick a server from the list, or choose **Custom Server** to enter a backend URL and select LAN or Internet. Press **Start** after choosing; the operator of a public server can see your IP address. You can cancel the test. Viewing network status never runs a test.
+
 ## Settings: hover labels, language, and translations
+
+In **Settings**, choose a light, dark or system appearance. You can also change the hover delay for opening folders and network shares during a drag (0.5 s by default). This delay does not affect **Back**, **Up**, or dropping a file on **Delete**.
 
 Labels appear as soon as you hover. In **Settings**, you can toggle labels for lister buttons and labels for drives within listers separately. Both are on by default. These switches do not affect the right-hand bar of running apps.
 

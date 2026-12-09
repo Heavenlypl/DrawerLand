@@ -1,3 +1,4 @@
+#import "WorkbenchTheme.inc"
 #import <AppKit/AppKit.h>
 #import "LocaleEngine.h"
 #import <mach/mach.h>
@@ -91,7 +92,7 @@ static NSArray<NSDictionary *> *WBStatusMounts(void) {
         uint64_t bytes=(uint64_t)row->f_bavail*row->f_bsize;
         // A separate statfs call below reloads normally functional shares.
         [out addObject:@{@"path":path,@"name":name,@"bytes":@(bytes),@"total":@((uint64_t)row->f_blocks*row->f_bsize),
-                         @"id":[NSData dataWithBytes:&row->f_fsid length:sizeof(row->f_fsid)]}];
+                         @"remote":@(!(row->f_flags&MNT_LOCAL)),@"id":[NSData dataWithBytes:&row->f_fsid length:sizeof(row->f_fsid)]}];
     }
     free(entries);
     [out sortUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b){
@@ -109,7 +110,7 @@ static NSUInteger WBStatusRows(CGFloat height,CGFloat stride) {
     return (NSUInteger)MAX(1,floor((height-153.0)/stride));
 }
 typedef struct {NSUInteger columns,rows; CGFloat stride;} WBStatusLayout;
-static WBStatusLayout WBStatusDiskLayout(CGFloat h,CGFloat available,NSUInteger count) {
+static __attribute__((unused)) WBStatusLayout WBStatusDiskLayout(CGFloat h,CGFloat available,NSUInteger count) {
     CGFloat gap=15;
     NSUInteger maxColumns=MAX(1,(NSUInteger)floor((available+gap-8)/(165.0+gap)));
     NSUInteger tall=WBStatusRows(h,33),compact=WBStatusRows(h,22);
@@ -135,9 +136,15 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     return @{@"bytes":@((uint64_t)st->f_bavail*st->f_bsize),@"total":@((uint64_t)st->f_blocks*st->f_bsize)};
 }
 @interface WBStatusView:NSView
+-(void)attachNetworkStatus:(NSView *)view;
+@property(copy) void (^requestUnmount)(NSString *,NSData *);
 @end
 
+static const CGFloat WBStatusNetworkHeight=126;
+static const CGFloat WBStatusNetworkBottomMargin=7;
+
 @implementation WBStatusView {
+    NSView *_networkStatus;
     NSTimer *_timer;
     BOOL _sampling,_scanning,_haveCPU;
     host_cpu_load_info_data_t _previousCPU;
@@ -148,6 +155,8 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     NSMutableSet<NSString *> *_pendingMounts;
     NSMutableDictionary<NSString *,NSDictionary *> *_volumes;
     NSUInteger _diskRefreshOffset;
+    NSMutableDictionary<NSString *,NSButton *> *_ejectButtons;
+    NSMutableDictionary<NSString *,NSData *> *_ejectIdentity;
 }
 
 -(instancetype)initWithFrame:(NSRect)frame {
@@ -155,6 +164,7 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     self.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
     _cpuFraction=_ramFraction=_temperature=NAN;
     _ramValue=@"—";_thermalTitle=DL(@"ui.temperature");_thermalValue=@"—";
+    _ejectButtons=[NSMutableDictionary new]; _ejectIdentity=[NSMutableDictionary new];
     _pendingMounts=[NSMutableSet set];_volumes=[NSMutableDictionary dictionary];
     [self setAccessibilityElement:YES];
     [self setAccessibilityRole:NSAccessibilityGroupRole];
@@ -162,8 +172,86 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     return self;
 }
 -(BOOL)isFlipped{return YES;}
--(NSView *)hitTest:(NSPoint)point{(void)point;return nil;}
--(void)resizeSubviewsWithOldSize:(NSSize)oldSize{[super resizeSubviewsWithOldSize:oldSize];[self setNeedsDisplay:YES];}
+-(void)attachNetworkStatus:(NSView *)view {
+    [_networkStatus removeFromSuperview];_networkStatus=view;
+    if(view)[self addSubview:view];
+    [self layoutNetworkStatus];
+    [self setNeedsDisplay:YES];
+}
+-(void)layoutNetworkStatus {
+    if(!_networkStatus)return;
+    const CGFloat width=232, inset=12;
+    _networkStatus.frame=NSMakeRect(fmax(0,NSWidth(self.bounds)-width-inset),
+        fmax(0,NSHeight(self.bounds)-WBStatusNetworkHeight-WBStatusNetworkBottomMargin),width,WBStatusNetworkHeight);
+}
+-(CGFloat)heightAvailableToDisks:(CGFloat)h {
+    return _networkStatus?fmax(0,h-(WBStatusNetworkHeight+2*WBStatusNetworkBottomMargin)/WBStatusScale):h;
+}
+
+-(NSView *)hitTest:(NSPoint)point{NSView *hit=[super hitTest:point];return hit==self?nil:hit;}
+-(void)ejectShareButton:(NSButton *)sender {
+    NSString *path=sender.identifier;
+    if(self.requestUnmount && path.length)self.requestUnmount(path,_ejectIdentity[path]);
+}
+-(NSDictionary *)groupedDiskRows:(CGFloat)h available:(CGFloat)available {
+    NSDictionary *system=nil;
+    NSMutableArray *physical=[NSMutableArray new],*shares=[NSMutableArray new],*placed=[NSMutableArray new];
+    for(NSDictionary *mount in _mounts){
+        if([mount[@"path"] isEqual:@"/"]){system=mount;continue;}
+        [([mount[@"remote"] boolValue]?shares:physical) addObject:mount];
+    }
+    const CGFloat top=153,gap=15,stride=24,reserved=22,shareHeadingHeight=18;
+    CGFloat bottom=[self heightAvailableToDisks:h],start=top+(system?29:0);
+    NSUInteger maxCols=MAX(1,(NSUInteger)floor((available+gap-8)/180.0));
+    NSUInteger slots=(NSUInteger)MAX(0,floor((bottom-start-(shares.count?shareHeadingHeight:0))/stride));
+    NSUInteger cols=MIN(maxCols,MAX(1,(physical.count+shares.count+MAX(slots,1)-1)/MAX(slots,1)));
+    CGFloat width=MIN(204,floor((available-8-gap*(cols-1))/cols));
+    CGFloat systemX=available-7-width;
+    if(system && bottom>=top+stride)
+        [placed addObject:@{@"mount":system,@"x":@(systemX),@"y":@(top),@"width":@(width-(self.requestUnmount?reserved:0))}];
+    NSUInteger physWanted=(physical.count+cols-1)/cols,shareWanted=(shares.count+cols-1)/cols;
+    NSUInteger physRows=MIN(physWanted,(shares.count&&slots)?slots-1:slots);
+    NSUInteger shareRows=MIN(shareWanted,slots-physRows);
+    CGFloat sharesY=start+physRows*stride;
+    void (^place)(NSArray *,NSUInteger,CGFloat)=^(NSArray *mounts,NSUInteger rows,CGFloat rowStart){
+        if(!rows)return;
+        NSUInteger capped=MIN(mounts.count,rows*cols);
+        for(NSUInteger i=0;i<capped;i++){
+            CGFloat x=available-7-width-(i/rows)*(width+gap),y=rowStart+(i%rows)*stride;
+            if(i+1==capped && capped<mounts.count && capped>1)
+                [placed addObject:@{@"more":@(mounts.count-i),@"x":@(x),@"y":@(y),@"width":@(width)}];
+            else [placed addObject:@{@"mount":mounts[i],@"x":@(x),@"y":@(y),@"width":@(width-(self.requestUnmount?reserved:0))}];
+        }
+    };
+    place(physical,physRows,start); place(shares,shareRows,sharesY+shareHeadingHeight);
+    return @{@"rows":placed,@"x":@(systemX),@"width":@(width),
+        @"shareY":@(shareRows?sharesY:-1),@"separatorY":@(system&&(physRows||shareRows)?176:-1)};
+}
+-(void)syncEjectButtons {
+    CGFloat h=NSHeight(self.bounds)/WBStatusScale,available=NSWidth(self.bounds)/WBStatusScale;
+    NSMutableSet *visible=[NSMutableSet new];
+    if(self.requestUnmount && h>=160 && available>=160 && _mounts.count){
+        NSArray *rows=[self groupedDiskRows:h available:available][@"rows"];
+        for(NSDictionary *entry in rows){
+            NSDictionary *row=entry[@"mount"]; if(![row[@"remote"] boolValue])continue;
+            NSString *path=row[@"path"]; [visible addObject:path]; _ejectIdentity[path]=row[@"id"];
+            NSButton *btn=_ejectButtons[path];
+            if(!btn){
+                NSImage *symbol=[NSImage imageWithSystemSymbolName:@"eject" accessibilityDescription:DL(@"ui.unmount_share")];
+                btn=[NSButton buttonWithImage:symbol target:self action:@selector(ejectShareButton:)];
+                btn.bordered=NO;btn.imagePosition=NSImageOnly;btn.identifier=path;btn.toolTip=DL(@"ui.unmount_share");
+                [btn setAccessibilityLabel:[NSString stringWithFormat:@"%@: %@",DL(@"ui.unmount_share"),row[@"name"]]];
+                [self addSubview:btn]; _ejectButtons[path]=btn;
+            }
+            CGFloat x=[entry[@"x"] doubleValue]+[entry[@"width"] doubleValue]+2,y=[entry[@"y"] doubleValue];
+            btn.frame=NSMakeRect(x*WBStatusScale,y*WBStatusScale,19*WBStatusScale,19*WBStatusScale);
+        }
+    }
+    for(NSString *path in _ejectButtons.allKeys)if(![visible containsObject:path]){
+        [_ejectButtons[path] removeFromSuperview]; [_ejectButtons removeObjectForKey:path]; [_ejectIdentity removeObjectForKey:path];
+    }
+}
+-(void)resizeSubviewsWithOldSize:(NSSize)oldSize{[super resizeSubviewsWithOldSize:oldSize];[self layoutNetworkStatus];[self syncEjectButtons];[self setNeedsDisplay:YES];}
 
 -(void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
@@ -227,7 +315,7 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     [self setNeedsDisplay:YES];
 }
 -(void)consumeMounts:(NSArray<NSDictionary *> *)mounts {
-    _scanning=NO;_mounts=mounts;
+    _scanning=NO;_mounts=mounts;[self syncEjectButtons];
     NSMutableSet *live=[NSMutableSet set];
     for(NSDictionary *m in mounts) [live addObject:m[@"path"]];
     for(NSString *p in _volumes.allKeys)if(![live containsObject:p])[_volumes removeObjectForKey:p];
@@ -263,7 +351,7 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     if(!value.length || w<=0)return;
     NSMutableParagraphStyle *ps=[NSMutableParagraphStyle new];ps.alignment=alignment;ps.lineBreakMode=NSLineBreakByTruncatingTail;
     [value drawWithRect:NSMakeRect(x,y,w,16) options:NSStringDrawingUsesLineFragmentOrigin|NSStringDrawingTruncatesLastVisibleLine
-             attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:size weight:weight],NSForegroundColorAttributeName:[NSColor colorWithSRGBRed:.1 green:.15 blue:.26 alpha:1],NSParagraphStyleAttributeName:ps}];
+             attributes:@{NSFontAttributeName:[NSFont systemFontOfSize:size weight:weight],NSForegroundColorAttributeName:wbThemeColor(WBThemeChartInk),NSParagraphStyleAttributeName:ps}];
 }
 -(void)row:(NSString *)title value:(NSString *)value fraction:(double)fraction x:(CGFloat)x y:(CGFloat)y width:(CGFloat)w stride:(CGFloat)stride amber:(BOOL)amber disk:(BOOL)disk {
     CGFloat valueWidth=MIN(w*.52,82);
@@ -271,13 +359,13 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
     [self text:title x:x y:y width:w-valueWidth-4 size:font weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
     [self text:value x:x+w-valueWidth y:y width:valueWidth size:font weight:NSFontWeightMedium alignment:NSTextAlignmentRight];
     CGFloat barY=y+(stride<25?12:17),barH=stride<25?4:6;
-    [[NSColor colorWithSRGBRed:.49 green:.53 blue:.59 alpha:.8] setFill];
+    [wbThemeColor(WBThemeChartFrame) setFill];
     NSRectFill(NSMakeRect(x,barY,w,barH));
     [(disk && isfinite(fraction)?NSColor.whiteColor:
-        [NSColor colorWithSRGBRed:.86 green:.88 blue:.91 alpha:1]) setFill];
+        wbThemeColor(WBThemeChartTrack)) setFill];
     NSRectFill(NSMakeRect(x+1,barY+1,w-2,barH-2));
     if(isfinite(fraction) && fraction>0){
-        [amber?[NSColor colorWithSRGBRed:.82 green:.56 blue:.13 alpha:1]:[NSColor colorWithSRGBRed:.27 green:.43 blue:.67 alpha:1] setFill];
+        [wbThemeColor(amber?WBThemeChartThermal:disk?WBThemeChartDiskFill:WBThemeChartFill) setFill];
         NSRectFill(NSMakeRect(x+1,barY+1,round((w-2)*fraction),barH-2));
     }
 }
@@ -298,29 +386,25 @@ static NSDictionary *WBStatusDiskData(const struct statfs *st) {
         fraction:_cpuFraction x:x y:26 width:w stride:33 amber:NO disk:NO];
     [self row:DL(@"ui.available_ram") value:_ramValue fraction:_ramFraction x:x y:59 width:w stride:33 amber:NO disk:NO];
     [self row:_thermalTitle value:_thermalValue fraction:WBStatusFraction(_temperature,100) x:x y:92 width:w stride:33 amber:YES disk:NO];
-    [[NSColor colorWithSRGBRed:.44 green:.48 blue:.55 alpha:.64] setFill];NSRectFill(NSMakeRect(x,125,w,1));
+    [wbThemeColor(WBThemeChartDivider) setFill];NSRectFill(NSMakeRect(x,125,w,1));
     [self text:DL(@"ui.disks_free_space") x:x y:134 width:w size:11 weight:NSFontWeightSemibold alignment:NSTextAlignmentLeft];
     if(!_mounts.count){[self text:DL(@"ui.no_data") x:x y:153 width:w size:11 weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];return;}
-    // Fit additional disks in columns to the left on shorter screens, no scrolling.
-    WBStatusLayout grid=WBStatusDiskLayout(h,available,_mounts.count);
-    CGFloat stride=grid.stride;
-    NSUInteger cols=grid.columns,perColumn=grid.rows;
-    CGFloat width=MIN(w,floor((available-8-gap*(cols-1))/cols));
-    NSUInteger index=0;
-    for(NSDictionary *m in _mounts){
-        NSUInteger column=index/perColumn,line=index%perColumn;
-        CGFloat sx=available-7-width-column*(width+gap);
-        if(index+1==cols*perColumn && _mounts.count>cols*perColumn){
-            [self text:[NSString localizedStringWithFormat:DL(@"ui.lu_more_disks"),(unsigned long)(_mounts.count-index)]
-                x:sx y:153+line*stride width:width size:10 weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
-            break;
+    NSDictionary *layout=[self groupedDiskRows:h available:available];
+    CGFloat diskX=[layout[@"x"] doubleValue],diskWidth=[layout[@"width"] doubleValue];
+    CGFloat separator=[layout[@"separatorY"] doubleValue],sharesY=[layout[@"shareY"] doubleValue];
+    if(separator>=0){[wbThemeColor(WBThemeChartDivider) setFill];NSRectFill(NSMakeRect(diskX,separator,diskWidth,1));}
+    if(sharesY>=0)[self text:DL(@"ui.shares") x:diskX y:sharesY width:diskWidth size:11 weight:NSFontWeightSemibold alignment:NSTextAlignmentLeft];
+    for(NSDictionary *entry in layout[@"rows"]){
+        CGFloat sx=[entry[@"x"] doubleValue],sy=[entry[@"y"] doubleValue],width=[entry[@"width"] doubleValue];
+        if(entry[@"more"]){
+            [self text:[NSString localizedStringWithFormat:DL(@"ui.lu_more_disks"),[entry[@"more"] unsignedLongValue]] x:sx y:sy width:width size:10 weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
+            continue;
         }
-        index++;
-        NSDictionary *local=_volumes[m[@"path"]];
+        NSDictionary *m=entry[@"mount"],*local=_volumes[m[@"path"]];
         NSDictionary *capacity=[local[@"id"] isEqual:m[@"id"]]?local[@"capacity"]:m;
         NSNumber *bytes=capacity[@"bytes"],*total=capacity[@"total"];
         [self row:m[@"name"] value:total.unsignedLongLongValue?WBStatusBytes(bytes.unsignedLongLongValue):@"—"
-            fraction:WBStatusOccupiedFraction(bytes.doubleValue,total.doubleValue) x:sx y:153+line*stride width:width stride:stride amber:NO disk:YES];
+            fraction:WBStatusOccupiedFraction(bytes.doubleValue,total.doubleValue) x:sx y:sy width:width stride:24 amber:NO disk:YES];
     }
 }
 @end

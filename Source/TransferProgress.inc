@@ -5,7 +5,7 @@ typedef struct {
 } WBTransferSize;
 
 typedef struct {
-    unsigned long long written, planned, filesDone, filesTotal;
+    unsigned long long written, planned, filesDone, filesStaged, filesTotal;
     NSUInteger done, total, succeeded, skipped, failed;
     BOOL counting, known, finalizing, moving;
 } WBTransferProgress;
@@ -65,4 +65,20 @@ static double wbTransferFraction(WBTransferProgress p) {
     // 100% is reserved for a fully published job, not just writes to the hidden staging folder.
     if(p.written>=p.planned && p.succeeded!=p.total)return .99;
     return MIN(1,(double)p.written/(double)p.planned);
+}
+
+static NSString *wbTransferSummary(WBTransferProgress p,BOOL cancelled,BOOL discarded) {
+    NSMutableString *summary;
+    if(p.moving) {
+        summary=[NSMutableString stringWithFormat:@"%@: %lu",
+            cancelled?DL(@"ui.cancelled_completed"):DL(@"ui.moved"),(unsigned long)p.succeeded];
+    } else {
+        summary=[NSMutableString stringWithFormat:cancelled?DL(@"ui.transfer_cancelled_files"):DL(@"ui.transfer_copied_files"),[NSString stringWithFormat:@"%llu",p.filesDone]];
+        if(!p.filesDone && p.succeeded)
+            [summary appendFormat:DL(@"ui.transfer_completed_items"),(unsigned long)p.succeeded];
+    }
+    if(p.skipped)[summary appendFormat:DL(@"ui.skipped_lu"),(unsigned long)p.skipped];
+    if(p.failed)[summary appendFormat:DL(@"ui.errors_lu"),(unsigned long)p.failed];
+    if(discarded)[summary appendFormat:@" · %@",DL(@"ui.transfer_incomplete_discarded")];
+    return summary;
 }
