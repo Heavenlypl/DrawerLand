@@ -22,6 +22,10 @@ It's the Amiga and Directory Opus way of working, brought to the Mac: **files at
 
 For setup and step-by-step instructions, see the [English user guide](docs/Manual.EN.md).
 
+### Make DrawerLand speak your language
+
+Anyone can create a translation. In **Settings**, export the English template as a JSON file, translate the text without changing the keys, then import your file and give the language a name. If you make a translation, I’d love to include it in a future release. Share the JSON in a [GitHub issue](https://github.com/Heavenlypl/DrawerLand/issues/new) or submit it in a pull request.
+
 ## Screenshots / Zrzuty ekranu
 
 These screenshots are from an earlier build, when the app was still called Workbench. Local names and account details are masked. / Zrzuty pochodzą z wcześniejszej wersji, jeszcze pod nazwą Workbench. Lokalne nazwy i dane kont są zasłonięte.
@@ -47,5 +51,9 @@ Menedżer plików jest szybki, szczególnie tam, gdzie zwykle zaczyna się czeka
 **Z jednego okna skopiujesz pliki do kilku katalogów naraz, jednym poleceniem.** Kopiowanie możesz wstrzymać i wznowić, a w trakcie transferu dalej przeglądać inne katalogi. Po lewej masz własne szuflady, które są zawsze w tym samym miejscu i dowolnie je sobie przypisujesz, oraz przypięte programy, również aplikacje z Safari. Całość jest pomyślana tak, żeby klikać jak najmniej, a kiedy już trzeba w coś kliknąć, nie celować w malutki guziczek. Nie musisz już minimalizować okien aplikacji. Wystarczy kliknąć w wolne miejsce na pulpicie, aby wszystkie otwarte apki wpadły pod DrawerLand. A potem z panelu po prawej lub Docka wyciągasz te, których aktualnie potrzebujesz do zadania, nad którym siedzisz.
 
 To sposób pracy z Amigi i Directory Opusa przeniesiony na Maca: **pliki pod ręką, programy o klik dalej**. To też suma 30 lat codziennej pracy z komputerami i różnymi systemami operacyjnymi. Wybrałem z nich to, co najlepsze, najszybsze i najwygodniejsze.
+
+### DrawerLand w Twoim języku
+
+Każdy może przygotować własne tłumaczenie. W **Ustawieniach** wyeksportuj angielski szablon jako plik JSON, przetłumacz teksty bez zmieniania kluczy, a potem zaimportuj plik i nazwij język. Jeśli zrobisz tłumaczenie, będę wdzięczny za udostępnienie go na GitHubie. Wklej zawartość pliku JSON w [zgłoszeniu](https://github.com/Heavenlypl/DrawerLand/issues/new) albo prześlij plik w pull requeście, żebym mógł dołączyć tłumaczenie do kolejnych wydań.
 
 Szczegółowy opis i przykłady znajdziesz w [polskiej instrukcji obsługi](docs/Instrukcja.PL.md).
