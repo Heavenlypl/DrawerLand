@@ -39,19 +39,42 @@ static BOOL wbListerHintsEnabled(NSUserDefaults *defaults,NSString *key) {
     NSView *host=self.hoverHost ?: self.enclosingScrollView.superview ?: self.superview.superview ?: self.superview;
     if(NSWidth(host.bounds)<32 || NSHeight(host.bounds)<27)return;
     NSPoint pos=[host convertPoint:event.locationInWindow fromView:nil];
-    NSFont *font=[NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
-    CGFloat width=MIN(NSWidth(host.bounds)-12,ceil([self.hoverTitle sizeWithAttributes:@{NSFontAttributeName:font}].width)+18);
-    CGFloat y=host.isFlipped?pos.y+15:pos.y-36;
-    y=MAX(4,MIN(y,NSHeight(host.bounds)-25));
-    WBToolbarHintLabel *hint=[[WBToolbarHintLabel alloc] initWithFrame:
-        NSMakeRect(MAX(6,MIN(pos.x-7,NSWidth(host.bounds)-width-6)),y,width,21)];
+    NSFont *font=[NSFont systemFontOfSize:14 weight:NSFontWeightSemibold];
+    NSArray<NSString *> *lines=[self.hoverTitle componentsSeparatedByString:@"\n"];
+    CGFloat textWidth=0;
+    for(NSString *line in lines)textWidth=MAX(textWidth,[line sizeWithAttributes:@{NSFontAttributeName:font}].width);
+    CGFloat width=MIN(NSWidth(host.bounds)-12,ceil(textWidth)+24);
+    CGFloat height=ceil(font.ascender-font.descender+font.leading)*lines.count+12;
+    const CGFloat inset=6,gap=21;
+    NSRect bounds=host.bounds;
+    CGFloat x=MAX(NSMinX(bounds)+inset,MIN(pos.x-7,NSMaxX(bounds)-width-inset));
+    CGFloat y=host.isFlipped?pos.y+gap:pos.y-gap-height;
+    NSRect frame=NSMakeRect(x,y,width,height);
+    NSView *displayHost=host;
+    // Keep the bubble in the lister wherever it fits below the pointer. Only
+    // use the parent when the lister’s bottom edge would clip it.
+    if(!NSContainsRect(NSInsetRect(bounds,0,inset),frame)) {
+        NSView *parent=host.superview;
+        NSRect outside=parent?[host convertRect:frame toView:parent]:NSZeroRect;
+        if(parent && NSContainsRect(NSInsetRect(parent.bounds,0,inset),outside)) {
+            displayHost=parent; frame=outside;
+        } else {
+            CGFloat above=host.isFlipped?pos.y-gap-height:pos.y+gap;
+            frame.origin.y=MAX(NSMinY(bounds)+inset,MIN(above,NSMaxY(bounds)-height-inset));
+        }
+    }
+    WBToolbarHintLabel *hint=[[WBToolbarHintLabel alloc] initWithFrame:frame];
     hint.stringValue=self.hoverTitle; hint.font=font; hint.textColor=NSColor.whiteColor;
     hint.bordered=NO; hint.editable=NO; hint.selectable=NO; hint.drawsBackground=NO;
-    hint.alignment=NSTextAlignmentCenter; hint.lineBreakMode=NSLineBreakByTruncatingTail;
+    hint.alignment=NSTextAlignmentCenter;
+    hint.cell.usesSingleLineMode=lines.count==1;
+    hint.lineBreakMode=lines.count==1?NSLineBreakByTruncatingTail:NSLineBreakByWordWrapping;
+    hint.maximumNumberOfLines=lines.count; hint.cell.truncatesLastVisibleLine=YES;
     [hint setAccessibilityElement:NO];
     self.hoverLabel=hint;
-    wbThemePaint(hint,wbThemeColor(WBThemeToolbarHint),NO);
-    [host addSubview:hint positioned:NSWindowAbove relativeTo:nil];
+    wbThemePaint(hint,[NSColor colorWithSRGBRed:.055 green:.067 blue:.09 alpha:1],NO);
+    hint.layer.cornerRadius=4;
+    [displayHost addSubview:hint positioned:NSWindowAbove relativeTo:nil];
 }
 -(void)clearHover {
     [self.hoverLabel removeFromSuperview]; self.hoverLabel=nil;

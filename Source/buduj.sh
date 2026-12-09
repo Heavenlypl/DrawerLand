@@ -11,7 +11,7 @@ cp FileLister.icns "$B/Contents/Resources/"
 plutil -lint Info.plist
 cp Info.plist "$B/Contents/"
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
-xcrun clang -Os -fobjc-arc -fno-modules -isysroot "$SDK" -target arm64-apple-macos13.0 -framework AppKit -framework ApplicationServices -framework Quartz -framework QuartzCore -framework SystemConfiguration -framework UniformTypeIdentifiers Workbench.m -o "$B/Contents/MacOS/DrawerLand"
+xcrun clang -Os -Werror=format-security -fobjc-arc -fno-modules -isysroot "$SDK" -target arm64-apple-macos13.0 -framework AppKit -framework ApplicationServices -framework Quartz -framework QuartzCore -framework ImageIO -framework SystemConfiguration -framework UniformTypeIdentifiers Workbench.m -o "$B/Contents/MacOS/DrawerLand"
 codesign --force --sign - "$B"
 codesign --verify --strict "$B"
 if [[ -e "$APP" ]]; then

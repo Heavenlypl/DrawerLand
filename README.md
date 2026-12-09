@@ -2,7 +2,7 @@
 
 [Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon
 
-[Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md)
+[Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
@@ -32,7 +32,7 @@ I recommend turning the websites you use every day into separate apps. In Safari
 
 ### Give yourself time to find your way
 
-DrawerLand takes a change of habit and an open mind. If it feels unfamiliar, try a few different lister layouts and see what works for you. Start with the fast filename search in the current folder: type “Thomas” to highlight “Order for Thomas.pdf”, then press **Tab** to cycle through matches without leaving the folder. Try it next to Finder and see which one lets you get on with your work.
+DrawerLand takes a change of habit and an open mind. If it feels unfamiliar, try a few different lister layouts and see what works for you. Start with the fast filename search in the current folder: type “April” to highlight “Notes – April.pdf”, then press **Tab** to cycle through matches without leaving the folder. Try it next to Finder and see which one lets you get on with your work.
 
 If something gets in your way, or you have an idea that would save a few clicks, [tell me on GitHub](https://github.com/Heavenlypl/DrawerLand/issues/new). I’m happy to add things that make work easier. Animations, shadows and wallpaper settings aren’t in that queue. ;-) I hope you find a way of working with DrawerLand that feels like yours.
 
@@ -74,7 +74,7 @@ Polecam ten sposób pracy. W Safari na macOS Sonoma 14 lub nowszym otwórz stron
 
 ### Daj sobie chwilę na zmianę przyzwyczajeń
 
-DrawerLand wymaga otwartego podejścia. Nie zrażaj się, jeśli na początku odruchowo szukasz rzeczy tam, gdzie miał je Finder. Poeksperymentuj z układem listerów i znajdź swój sposób pracy. Na początek wypróbuj szybkie wyszukiwanie w folderze: wpisz „Tomasz”, a DrawerLand podświetli również „Zamówienie Tomasz.pdf”. **Tabem** przechodzisz po trafieniach, bez opuszczania folderu. Sprawdź obok Findera, w którym szybciej dojdziesz do pliku.
+DrawerLand wymaga otwartego podejścia. Nie zrażaj się, jeśli na początku odruchowo szukasz rzeczy tam, gdzie miał je Finder. Poeksperymentuj z układem listerów i znajdź swój sposób pracy. Na początek wypróbuj szybkie wyszukiwanie w folderze: wpisz „kwiecień”, a DrawerLand podświetli również „Notatki – kwiecień.pdf”. **Tabem** przechodzisz po trafieniach, bez opuszczania folderu. Sprawdź obok Findera, w którym szybciej dojdziesz do pliku.
 
 Jeśli coś utrudnia Ci pracę albo masz pomysł, jak oszczędzić kilka kliknięć, [opisz to na GitHubie](https://github.com/Heavenlypl/DrawerLand/issues/new). Chętnie dodam rzeczy, które naprawdę poprawiają wygodę pracy. Animacje, cienie i tapety nie stoją w tej kolejce. ;-) Życzę każdemu, żeby znalazł w DrawerLand swój sposób pracy.
 

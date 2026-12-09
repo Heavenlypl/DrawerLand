@@ -180,9 +180,18 @@ static const CGFloat WBStatusNetworkBottomMargin=7;
 }
 -(void)layoutNetworkStatus {
     if(!_networkStatus)return;
-    const CGFloat width=232, inset=12;
-    _networkStatus.frame=NSMakeRect(fmax(0,NSWidth(self.bounds)-width-inset),
-        fmax(0,NSHeight(self.bounds)-WBStatusNetworkHeight-WBStatusNetworkBottomMargin),width,WBStatusNetworkHeight);
+    const CGFloat width=232,inset=12,gap=5;
+    CGFloat h=NSHeight(self.bounds)/WBStatusScale,available=NSWidth(self.bounds)/WBStatusScale;
+    // The disk grid reserves room for this panel; then anchor it to actual rows, not the bottom of the desktop.
+    CGFloat y=(h>=160 && available>=160)?176:0;
+    if(y>0 && _mounts.count){
+        NSDictionary *grid=[self groupedDiskRows:h available:available];
+        for(NSDictionary *row in grid[@"rows"])y=MAX(y,[row[@"y"] doubleValue]+24+gap);
+        if([grid[@"shareY"] doubleValue]>=0)y=MAX(y,[grid[@"shareY"] doubleValue]+18+gap);
+    }
+    CGFloat maxY=MAX(0,NSHeight(self.bounds)-WBStatusNetworkHeight-WBStatusNetworkBottomMargin);
+    _networkStatus.frame=NSMakeRect(MAX(0,NSWidth(self.bounds)-width-inset),
+        MIN(y*WBStatusScale,maxY),width,WBStatusNetworkHeight);
 }
 -(CGFloat)heightAvailableToDisks:(CGFloat)h {
     return _networkStatus?fmax(0,h-(WBStatusNetworkHeight+2*WBStatusNetworkBottomMargin)/WBStatusScale):h;
@@ -315,7 +324,7 @@ static const CGFloat WBStatusNetworkBottomMargin=7;
     [self setNeedsDisplay:YES];
 }
 -(void)consumeMounts:(NSArray<NSDictionary *> *)mounts {
-    _scanning=NO;_mounts=mounts;[self syncEjectButtons];
+    _scanning=NO;_mounts=mounts;[self layoutNetworkStatus];[self syncEjectButtons];
     NSMutableSet *live=[NSMutableSet set];
     for(NSDictionary *m in mounts) [live addObject:m[@"path"]];
     for(NSString *p in _volumes.allKeys)if(![live containsObject:p])[_volumes removeObjectForKey:p];

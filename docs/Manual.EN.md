@@ -1,4 +1,4 @@
-# DrawerLand: User Guide 1.0.4
+# DrawerLand: User Guide 1.0.5
 
 ## Before you start
 
@@ -26,7 +26,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.0.4**. It uses English labels and gives the Polish labels for key controls where useful. You can change the interface language in Settings.
+This guide covers **DrawerLand 1.0.5**. It uses English labels and gives the Polish labels for key controls where useful. DrawerLand starts in English. You can change the interface language in Settings.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -80,11 +80,31 @@ Next to the right sidebar you'll find system information such as CPU load, avail
 - **Create a folder** with the new-folder icon in a lister or with `⌘⇧N`. Type into the small field in the lister; Return creates it, Esc cancels. The folder goes inside that lister’s current folder, regardless of which lister is marked **TARGET**.
 - To remember a default lister's size and folder, arrange the lister, make it active, and choose **View → Save as Default Lister**. You can also set the folder and size manually in **Settings**, and turn on **Reopen Listers on Launch** to restore your previous layout.
 
-**Open folders while dragging:** hold a file over a network-share icon or a folder in any lister. The hovered destination opens after a short delay. Keep hovering to step into subfolders; copying starts only when you drop. **Back** and **Up** still act immediately.
+**Open folders while dragging:** hold a file over a network-share icon or a folder in any lister. The hovered destination opens after a short delay. Keep hovering to step into subfolders, including in **Icons** view. Hovering alone does not start a transfer. Drop the files once you reach the intended folder. **Back** and **Up** still act immediately.
+
+After entering a new folder name, click **OK** or press **Return**. **Cancel** and **Esc** close the field without creating anything.
+
+### Three lister views
+
+The button next to **Move** cycles this lister through **Details** (name, modification date and size), **Simple** (name and size), and **Icons**. Apps show their own icons, with two lines for each filename. Hover to reveal the full name. Thumbnails load in the background for visible images only. DrawerLand can ask iCloud to download that visible image if needed, not the entire folder. Unavailable, oversized, and unreadable files keep their standard icons. Holding a dragged file over a folder opens it in this view too. You can keep working while thumbnails load.
+
+In **Settings → Icon size in listers**, move the slider and click **Save**. The size updates in all listers in **Icons** mode without changing label text or toolbar buttons.
+
+In **Settings → List font**, choose a font family and size for rows in **Details** and **Simple**. Icon captions are unaffected.
+
+### Snapping and joined listers
+
+**View → Two Listers: Source and Target** opens two new joined listers without using windows already on the desktop. Source has a navy title bar, Target a muted teal one. Click the role label to change it; in this joined pair, the two roles swap.
+
+You can also join windows by hand. Drag a lister by its title bar to the edge of another and release it once the edges snap. Add more the same way, for example four in a 2 × 2 group. Drag an outside edge to resize the group, or an inside edge to move the divider. **X closes just the lister you clicked**, even in a manually joined group. The exception is a pair opened from the menu that has not been resized and still fills the DrawerLand desktop: X closes both. After resizing the pair or moving its divider, it closes only the clicked lister.
+
+**Align without joining:** bring two listers close together, leaving a gap. For stacked listers, drag the title bar to align their left or right edges, then resize the opposite edge to match the width. For listers side by side, align the top or bottom and then match their heights. To join them, separately bring them into contact and release the title bar.
+
+To separate a lister, drag its title bar away until the edges no longer touch, then release. It can be resized and closed independently again as long as it is not joined on another edge. When two windows are next to each other but not joined, resizing vertically can align the edge you’re dragging without resizing the neighbouring window.
 
 ### Finding, previewing, and inspecting files
 
-Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “Thomas” in “Order for Thomas.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
+Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “April” in “Notes – April.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
 
 Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. If the selected file is only in iCloud, the app requests a download of that file alone, not the entire folder. If you select a different file while it downloads, the earlier preview will not replace your newer selection. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. Press `⌘I` to get info about the selected item. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
 
@@ -110,6 +130,10 @@ The copy counter includes each file completed inside a folder. During a copy it 
 
 ### Large folders, drives, and network shares
 
+DrawerLand caches the last complete size of a folder on a network share, including across app restarts while the same share stays mounted and the folder's modification date is unchanged. ≈ marks an older result that is being refreshed in the background.
+
+In **Settings → Sort order**, choose **Folders first** or **Files and folders together**. Folders can stay on top even when sorting in descending order. Visible network folders are measured in the background without selecting them. ≥ marks a partial result; a dash means a size could not be determined.
+
 When you open a large folder, DrawerLand can show the filenames before it has gathered all the details. Returning to a known folder uses the last available listing while DrawerLand checks for changes in the background. Folder sizes can take a little longer to appear. A cached listing doesn't mean a disconnected share is still available. To check for changes right away, choose **Refresh** or press `⌘R`.
 
 **Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
@@ -118,13 +142,13 @@ When you open a large folder, DrawerLand can show the filenames before it has ga
 
 **Unmount a share:** click the small eject icon next to a share in the right-hand status panel, or right-click it under **Network Shares** on the left and choose **Unmount Share**. Finish or cancel active file operations before disconnecting.
 
-The **Network** panel shows the Wi‑Fi and Ethernet status, IP address and active link rate when macOS reports it. **Speedtest** separately measures latency, download and upload to a LibreSpeed server you choose. Pick a server from the list, or choose **Custom Server** to enter a backend URL and select LAN or Internet. Press **Start** after choosing; the operator of a public server can see your IP address. You can cancel the test. Viewing network status never runs a test.
+The **Network** panel with Speedtest sits just below the last disk or share row. It shows the Wi‑Fi and Ethernet status, IP address and active link rate when macOS reports it. **Speedtest** separately measures latency, download and upload to a LibreSpeed server you choose. Pick a server from the list, or choose **Custom Server** to enter a backend URL and select LAN or Internet. Press **Start** after choosing; the operator of a public server can see your IP address. You can cancel the test. Viewing network status never runs a test.
 
 ## Settings: hover labels, language, and translations
 
 In **Settings**, choose a light, dark or system appearance. You can also change the hover delay for opening folders and network shares during a drag (0.5 s by default). This delay does not affect **Back**, **Up**, or dropping a file on **Delete**.
 
-Labels appear as soon as you hover. In **Settings**, you can toggle labels for lister buttons and labels for drives within listers separately. Both are on by default. These switches do not affect the right-hand bar of running apps.
+Tooltips appear immediately below the pointer, with larger text and a high-contrast background. A tooltip stays inside the lister if it fits below the pointer. The **Delete** tooltip has two lines: **LMB – move to Trash** and **RMB – delete permanently**. LMB means left mouse button; RMB means right. In **Settings**, you can toggle lister button and drive tooltips separately. Both are on by default. These settings do not affect the right-hand bar of running apps.
 
 In **Settings**, select **English** or **Polski**, save, and reopen the app. To add a translation:
 
@@ -132,3 +156,9 @@ In **Settings**, select **English** or **Polski**, save, and reopen the app. To 
 2. Translate the values under `strings`. If you ask an AI assistant to do it, try: “Translate only the text values. Keep the keys, JSON structure, schema version, and placeholders such as `%@`, `%lu`, and `%%` unchanged.”
 3. Choose **Import Translation…**, select the file, and enter a name for the language.
 4. Click **Save** and reopen the app. Missing strings stay in English. If the file contains an error, the importer explains the problem and leaves your current language in place. macOS dialogs may still use the system language.
+
+## Checking for updates
+
+Choose **DrawerLand → Check for Updates…** to check the latest public release on GitHub manually. If a newer version is available, you can open the release page. The app does not download or install updates automatically.
+
+[See what changed in 1.0.5 (English and Polish).](../CHANGELOG.md)

@@ -1,4 +1,4 @@
-# DrawerLand: instrukcja obsługi 1.0.4
+# DrawerLand: instrukcja obsługi 1.0.5
 
 ## Zanim zaczniesz
 
@@ -12,7 +12,7 @@ Jeśli masz obraz DMG, otwórz go i przeciągnij ikonę DrawerLand na skrót **A
 
 **Na początek: nakarm swojego ulubionego agenta AI tą instrukcją.** Daj mu ten plik, podaj wersję programu i napisz, co chcesz zrobić. Łatwiej będzie mu wyjaśnić konkretną czynność, zamiast zgadywać na podstawie tego, jak działa Finder.
 
-> **Ważne: otwieraj DrawerLand w zwykłym oknie, nie na pełnym ekranie macOS.** Możesz powiększyć okno, żeby zajmowało niemal cały ekran. Systemowy tryb pełnoekranowy przenosi jednak DrawerLand na osobne biurko (Space). Wtedy kliknięcie w jego pulpit nie przykryje okien otwartych na Twoim zwykłym biurku. Jeśli chcesz wrócić do tej funkcji, wyjdź z pełnego ekranu.
+> **Ważne: otwieraj aplikację DrawerLand w zwykłym oknie, nie na pełnym ekranie macOS.** Możesz powiększyć okno, żeby zajmowało niemal cały ekran. Systemowy tryb pełnoekranowy przenosi jednak DrawerLand na osobne biurko (Space). Wtedy kliknięcie w jego pulpit nie przykryje okien otwartych na Twoim zwykłym biurku. Jeśli chcesz wrócić do tej funkcji, wyjdź z pełnego ekranu.
 
 ## O co chodzi
 
@@ -26,7 +26,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.0.4**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Język interfejsu zmienisz w Ustawieniach.
+Instrukcja opisuje **DrawerLand 1.0.5**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Domyślnym językiem jest angielski. Język interfejsu zmienisz w Ustawieniach.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -41,7 +41,7 @@ Lewy panel jest Twoją półką ze skrótami. Zamknięcie lub uruchomienie progr
 
 Przypinasz całą aplikację, nie konkretny dokument ani kartę w przeglądarce. Jeżeli strona jest już osobną aplikacją Safari, można ją przypiąć tak jak inne programy. Aby usunąć skrót, kliknij go prawym przyciskiem i wybierz **Odepnij skrót**. Nie odinstalowuje to programu.
 
-Aby zmienić kolejność, chwyć przypięty skrót na lewym panelu i przeciągnij go w górę lub w dół wśród pozostałych przypiętych programów. Upuść go w nowym miejscu. Kolejność zostanie zapamiętana. Nie zmieniasz w ten sposób alfabetycznej listy uruchomionych aplikacji po prawej.
+Aby zmienić kolejność własnych skrótów, chwyć przypięty skrót na lewym panelu i przeciągnij go w górę lub w dół wśród pozostałych przypiętych programów. Upuść go w nowym miejscu. Kolejność zostanie zapamiętana. Nie zmieniasz w ten sposób alfabetycznej listy uruchomionych aplikacji po prawej.
 
 **Aplikacje Safari:** na macOS Sonoma 14 lub nowszym otwórz stronę w Safari, wybierz **Plik → Dodaj do Docka**, nadaj nazwę i kliknij **Dodaj**. Uruchom nową aplikację, a potem przypnij ją z prawego paska DrawerLand do lewego panelu. Więcej: [instrukcja Apple](https://support.apple.com/pl-pl/104996).
 
@@ -80,11 +80,31 @@ Obok prawego paska wyświetlane są informacje o systemie, m.in. obciążenie CP
 - **Utwórz folder** ikoną nowego folderu w listerze albo skrótem `⌘⇧N`. Wpisz nazwę w małym polu w listerze; Return tworzy folder, Esc anuluje. Folder powstanie w bieżącym katalogu tego listera, niezależnie od tego, który lister oznaczono jako **CEL**.
 - Aby zapamiętać rozmiar i folder domyślnego listera, ustaw wybrane okno, uaktywnij je i wybierz **Widok → Zapisz jako domyślny lister**. W **Ustawieniach** można też ręcznie wskazać folder i rozmiar oraz zaznaczyć **Otwórz listery przy starcie**, żeby przywracać poprzedni układ.
 
-**Otwieranie podczas przeciągania:** przytrzymaj plik nad ikoną udziału lub nad folderem w dowolnym listerze. Cel otworzy się po krótkim najazdzie. Możesz tak zejść poziom po poziomie; kopiowanie rusza dopiero po upuszczeniu. Na **Wstecz** i **Wyżej** reakcja pozostaje natychmiastowa.
+**Otwieranie podczas przeciągania:** przytrzymaj plik nad ikoną udziału lub nad folderem w dowolnym listerze. Cel otworzy się po krótkim najazdzie. Możesz tak zejść poziom po poziomie także w widoku **Ikony**. Sam najazd nie uruchamia transferu; pliki upuszczasz dopiero w wybranym folderze. Na **Wstecz** i **Wyżej** reakcja pozostaje natychmiastowa.
+
+Po wpisaniu nazwy nowego folderu kliknij **OK** albo naciśnij **Enter**. **Anuluj** i **Esc** zamykają pole bez tworzenia katalogu.
+
+### Trzy widoki listera
+
+Ikona obok **Przenieś** zmienia widok tego listera: **Szczegółowa** (nazwa, data modyfikacji i rozmiar) → **Uproszczona** (nazwa i rozmiar) → **Ikony**. Programy mają swoje ikony, a pod ikonami są dwuwierszowe nazwy. Najedź na nazwę, żeby odczytać ją w całości. Miniatury obrazów ładują się w tle tylko dla widocznych pozycji. Jeśli trzeba, DrawerLand poprosi iCloud o pobranie widocznego obrazu, nie całego katalogu. Gdy plik jest niedostępny, zbyt duży albo nie daje się odczytać, zostaje zwykła ikona. Foldery otwierają się też w tym widoku po przytrzymaniu nad nimi przeciąganego pliku. Nie trzeba czekać na miniatury, żeby pracować z plikami.
+
+W **Ustawieniach → Rozmiar ikon w listerach** ustaw suwak i kliknij **Zapisz**. Zmiana działa od razu we wszystkich listerach w trybie **Ikony**. Nie zmienia rozmiaru podpisów ani przycisków.
+
+W **Ustawieniach → Czcionka listy** wybierz rodzinę i rozmiar tekstu wierszy w widokach **Szczegółowa** i **Uproszczona**. Nie zmienia to podpisów pod ikonami.
+
+### Magnesy i sklejone listery
+
+**Widok → Dwa listery: źródło i cel** otwiera dwa nowe, sklejone okna. Nie używa listerów, które masz już na pulpicie. Belka Źródła jest granatowa, a belka Celu morska. Kliknięcie napisu przełącza rolę; w tej sklejonej parze obie role zamieniają się miejscami.
+
+Możesz też skleić okna ręcznie. Przeciągnij lister za belkę do krawędzi sąsiedniego i puść, gdy magnes je dociągnie. Doczepiaj kolejne w ten sam sposób, np. cztery w układzie 2 × 2. Zewnętrzną krawędzią sklejonej grupy zmieniasz wspólny rozmiar, a krawędzią wewnętrzną przesuwasz podział. **X zamyka tylko kliknięty lister**, także jeśli jest sklejony ręcznie z innymi. Wyjątkiem jest nieprzeskalowana para otwarta z menu, która nadal wspólnie wypełnia obszar pulpitu DrawerLand: wtedy X zamyka oba okna. Po zmianie rozmiaru pary albo przesunięciu jej podziału X znów zamyka tylko kliknięte okno.
+
+**Wyrównywanie bez sklejania:** ustaw listery blisko siebie, z przerwą. Gdy są jeden nad drugim, dociągnij lewą albo prawą krawędź, przeciągając lister za belkę, a potem dopasuj szerokość, przeciągając drugą krawędź. Dla listerów obok siebie zrób to samo z górą lub dołem i dopasuj wysokość. Dopiero osobne dosunięcie do styku i puszczenie belki skleja okna.
+
+Żeby rozkleić okna, odciągnij jedno za belkę, aż krawędzie przestaną się stykać, i puść. To okno znów skaluje się i zamyka niezależnie, o ile nie jest sklejone inną krawędzią. Gdy okna stoją obok siebie, ale nie są sklejone, pionowe skalowanie może wyrównać przeciąganą krawędź do sąsiada bez zmieniania jego rozmiaru.
 
 ### Znajdowanie, podgląd i informacje
 
-Zacznij pisać, kiedy aktywna jest lista plików. Program zaznaczy pasujące nazwy, także gdy szukany fragment jest w środku, np. „Tomasz” w „Zamówienie Tomasz.pdf”. Pierwsze trafienie jest aktywne, pozostałe są zaznaczone innym kolorem. **Tab** przechodzi do następnego trafienia, **Shift+Tab** do poprzedniego, a **Esc** kończy szukanie. To wyszukiwanie na aktualnej liście, nie w całym dysku ani w treści dokumentów.
+Zacznij pisać, kiedy aktywna jest lista plików. Program zaznaczy pasujące nazwy, także gdy szukany fragment jest w środku, np. „kwiecień” w „Notatki – kwiecień.pdf”. Pierwsze trafienie jest aktywne, pozostałe są zaznaczone innym kolorem. **Tab** przechodzi do następnego trafienia, **Shift+Tab** do poprzedniego, a **Esc** kończy szukanie. To wyszukiwanie na aktualnej liście, nie w całym dysku ani w treści dokumentów.
 
 Zaznacz plik i naciśnij **spację**, aby zobaczyć podgląd Quick Look. Przy otwartym podglądzie strzałki góra i dół zmieniają plik. Jeśli wybrany plik jest tylko w iCloud, aplikacja poprosi o pobranie właśnie tego pliku, nie całego folderu. Jeśli w międzyczasie wybierzesz inny plik, spóźniony podgląd poprzedniego nie zastąpi nowszego. Prawy klik na liście otwiera menu z poleceniami **Otwórz**, **Otwórz z…**, **Kopiuj**, **Wytnij**, **Wklej**, **Usuń** i **Właściwości**. Właściwości zaznaczonej pozycji otworzysz też skrótem `⌘I`. Pasek u dołu pokazuje liczbę katalogów i plików. Po zaznaczeniu pokazuje, ile czego wybrano i jaki jest rozmiar zaznaczenia, gdy dane są już policzone.
 
@@ -110,6 +130,10 @@ Licznik kopiowania pokazuje też każdy skończony plik wewnątrz folderu. W cza
 
 ### Duże foldery, dyski i sieć
 
+DrawerLand zachowuje ostatni pełny rozmiar folderu na udziale sieciowym lokalnie, także po restarcie aplikacji, jeśli udział nadal jest zamontowany i data folderu się nie zmieniła. Znak ≈ oznacza starszy wynik, który sprawdzany jest w tle.
+
+W **Ustawieniach → Kolejność sortowania** wybierz **Najpierw katalogi** albo **Pliki i katalogi razem**. Katalogi mogą zostać na górze także przy sortowaniu malejącym. Na udziałach sieciowych rozmiary widocznych folderów są liczone w tle, również bez ich zaznaczania. Znak ≥ oznacza wynik częściowy, a kreska oznacza, że rozmiaru nie udało się ustalić.
+
 Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszystkich szczegółów. Powrót do zapamiętanego folderu korzysta z ostatniej listy, a program sprawdza zmiany w tle. Rozmiary katalogów mogą pojawić się później. Ostatnia znana lista nie jest gwarancją, że odłączony udział nadal jest dostępny. Gdy potrzebujesz sprawdzić zmiany od razu, wybierz **Odśwież** lub `⌘R`.
 
 **Połącz z serwerem** (`⌘K`) korzysta z macOS. Możesz też zrobić to w Finderze i wrócić do DrawerLand. Po zamontowaniu udziału, np. SMB, zobaczysz go w sekcji **Udziały sieciowe** oraz w skrótach do napędów w listerze. Jeśli skrót `⌘K` nie otwiera okna z DrawerLand, zrób to w Finderze albo zezwól aplikacji na tę czynność w **Ustawienia systemowe → Prywatność i ochrona → Dostępność**.
@@ -118,13 +142,13 @@ Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszy
 
 **Odmontowanie udziału:** kliknij małą ikonę wysuwania przy udziale w prawym panelu albo kliknij udział prawym przyciskiem po lewej i wybierz **Odmontuj udział**. Jeśli trwa operacja na plikach, zakończ ją lub anuluj przed odłączeniem.
 
-Panel **Sieć** pokazuje stan Wi-Fi i Ethernetu, adres IP oraz prędkość aktywnego łącza, jeśli macOS ją udostępnia. Przycisk **Speedtest** mierzy osobno opóźnienie, pobieranie i wysyłanie do wskazanego przez Ciebie serwera LibreSpeed. Wybierz gotowy serwer z listy albo **Własny serwer**, żeby podać adres backendu i zakres LAN lub Internet. Naciśnij **Start** dopiero po wyborze; przy serwerze publicznym jego operator widzi Twój adres IP. Test można anulować. Sam podgląd sieci nie uruchamia testu.
+Pod ostatnim paskiem dysku lub udziału znajdziesz panel **Sieć** z przyciskiem Speedtest. Panel pokazuje stan Wi-Fi i Ethernetu, adres IP oraz prędkość aktywnego łącza, jeśli macOS ją udostępnia. Przycisk **Speedtest** mierzy osobno opóźnienie, pobieranie i wysyłanie do wskazanego przez Ciebie serwera LibreSpeed. Wybierz gotowy serwer z listy albo **Własny serwer**, żeby podać adres backendu i zakres LAN lub Internet. Naciśnij **Start** dopiero po wyborze; przy serwerze publicznym jego operator widzi Twój adres IP. Test można anulować. Sam podgląd sieci nie uruchamia testu.
 
 ## Ustawienia: etykiety, język i tłumaczenia
 
 W **Ustawieniach** wybierzesz jasny, ciemny albo systemowy wygląd. Ustawisz też zwłokę otwierania folderów i udziałów podczas przeciągania (domyślnie 0,5 s). Nie dotyczy to przycisków **Wstecz**, **Wyżej** ani upuszczenia na **Usuń**.
 
-Etykiety pojawiają się od razu po najechaniu kursorem. W **Ustawieniach** możesz osobno włączyć lub wyłączyć etykiety przycisków listera i etykiety napędów w listerze. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
+Dymki przycisków i napędów pojawiają się od razu pod kursorem. Mają większy tekst i kontrastowe tło. Dymek pozostaje w listerze, jeśli mieści się pod kursorem. Podpowiedź **Usuń** ma dwa wiersze: **LMB – przenieś do Kosza** i **RMB – usuń trwale**. LMB oznacza lewy, a RMB prawy przycisk myszy. W **Ustawieniach** niezależnie włączysz lub wyłączysz dymki przycisków i dymki napędów. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
 
 W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikację ponownie. Aby dodać tłumaczenie:
 
@@ -132,3 +156,9 @@ W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikac
 2. Przetłumacz wartości wewnątrz sekcji `strings`. Możesz dać plik agentowi AI z poleceniem: „Przetłumacz tylko teksty. Zachowaj klucze, układ JSON, wersję schematu i znaczniki takie jak `%@`, `%lu` czy `%%`”.
 3. Wybierz **Importuj tłumaczenie**, wskaż plik i wpisz nazwę języka.
 4. Kliknij **Zapisz** i otwórz aplikację ponownie. Brakujące teksty pozostaną po angielsku. Przy błędnym pliku importer wskaże problem, a obecny język zostanie bez zmian. Systemowe okna macOS mogą nadal używać języka ustawionego w systemie.
+
+## Sprawdzanie aktualizacji
+
+W menu **DrawerLand → Sprawdź aktualizacje…** ręcznie sprawdzisz najnowsze publiczne wydanie na GitHubie. Jeśli jest nowsze, możesz otworzyć stronę wydania. Aplikacja sama nie pobiera ani nie instaluje aktualizacji.
+
+[Zobacz zmiany w wydaniu 1.0.5 (PL i EN).](../CHANGELOG.md)
