@@ -6,7 +6,28 @@ Dołożyłem wszelkich starań, żeby DrawerLand działał poprawnie, ale to wcz
 
 Przed pracą na ważnych danych zrób kopię zapasową. Kopiowanie, przenoszenie i trwałe usuwanie, zwłaszcza na udziałach sieciowych, najpierw sprawdź na plikach testowych.
 
-Jeśli masz obraz DMG, otwórz go i przeciągnij ikonę DrawerLand na skrót **Applications / Aplikacje**. Potem wysuń obraz i uruchom program z folderu Aplikacje. Ta paczka jest dla Maców z Apple Silicon i nie ma notaryzacji Apple.
+### Wymagania i pierwsze uruchomienie
+
+- **Sprzęt:** Mac z Apple Silicon (M1 lub nowszy). Gotowa paczka nie działa na Macach z Intelem.
+- **System:** macOS 13 Ventura lub nowszy. Nie potrzebujesz Xcode’a, Rosetty ani dodatkowych bibliotek. Finder zostaje na miejscu.
+
+Pobierz DMG z [wydań DrawerLand na GitHubie](https://github.com/Heavenlypl/DrawerLand/releases). Otwórz obraz, przeciągnij ikonę na skrót **Applications / Aplikacje**, wysuń obraz i uruchom DrawerLand z folderu **Aplikacje**.
+
+**Przy pierwszym uruchomieniu może być potrzebny wyjątek dla DrawerLand.** Paczka nie jest poświadczona przez Apple. Jeśli macOS zatrzyma otwieranie, a masz pewność, że DMG pochodzi z naszego GitHuba, spróbuj uruchomić aplikację raz, a następnie wejdź w **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to** i potwierdź. To wyjątek dla tej aplikacji; nie wyłączaj zabezpieczeń systemu. Nie omijaj ostrzeżenia, że aplikacja jest uszkodzona lub może wyrządzić szkodę. [Instrukcja Apple](https://support.apple.com/pl-pl/102445)
+
+### Ikona skacze w Docku, ale nie ma okna
+
+1. Wejdź w ** → Ten Mac** i sprawdź układ (lub procesor) oraz wersję macOS. Jeśli masz Intela albo system starszy niż macOS 13, ta paczka nie ruszy.
+2. Jeśli pojawia się ostrzeżenie o niezweryfikowanej aplikacji, sprawdź opis wyjątku powyżej. Upewnij się też, że uruchamiasz kopię z **Aplikacji**, a nie z obrazu DMG.
+3. Jeżeli nadal nie ma okna, otwórz **Terminal** i uruchom:
+
+   ```sh
+   /Applications/DrawerLand.app/Contents/MacOS/DrawerLand
+   ```
+
+   Polecenie zakłada, że aplikacja jest w głównym folderze **Aplikacje**. Komunikat `No such file or directory` oznacza, że Terminal nie znalazł jej pod tą ścieżką. Sprawdź, gdzie zapisana jest kopia.
+4. Zapisz komunikat Terminala. Jeśli nic nie wypisze, zanotuj, czy DrawerLand znika z Docka, czy zostaje uruchomiony bez okna. Jeśli aplikacja się zamyka, otwórz systemową **Konsolę** i poszukaj raportu awarii DrawerLand z tej samej godziny.
+5. Przy zgłoszeniu na [GitHub Issues](https://github.com/Heavenlypl/DrawerLand/issues) podaj model Maca, wersje macOS i DrawerLand oraz dokładny komunikat lub odpowiedni fragment raportu. Przed wklejeniem usuń dane prywatne, np. nazwy użytkowników i prywatne ścieżki.
 
 **To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
 

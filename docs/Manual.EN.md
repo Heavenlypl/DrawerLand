@@ -6,7 +6,28 @@ I’ve taken care to make DrawerLand work reliably, but this is an early release
 
 Back up important data before using the app. Try copying, moving, and permanently deleting test files first, especially on network shares.
 
-If you have the DMG, open it and drag the DrawerLand icon onto the **Applications** shortcut. Then eject the disk image and launch DrawerLand from Applications. This package is for Apple Silicon Macs and is not notarized by Apple.
+### Requirements and first launch
+
+- **Hardware:** Apple Silicon Mac (M1 or later). The current package does not run on Intel Macs.
+- **System:** macOS 13 Ventura or later. No Xcode, Rosetta, or extra libraries required. Finder stays in place.
+
+Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenlypl/DrawerLand/releases). Open the disk image, drag DrawerLand onto the **Applications** shortcut, eject the disk image, and open DrawerLand from **Applications**.
+
+**On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you trust that the DMG came from our GitHub releases, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
+
+### The Dock icon bounces, but no window opens
+
+1. Open ** → About This Mac** and check the chip or processor and the macOS version. This package won't run on an Intel Mac or on macOS older than 13.
+2. If macOS warns that it can't verify the app, see the exception instructions above. Make sure you're opening the copy in **Applications**, not the one on the disk image.
+3. If no window opens, launch **Terminal** and run:
+
+   ```sh
+   /Applications/DrawerLand.app/Contents/MacOS/DrawerLand
+   ```
+
+   This command assumes the app is in the main **Applications** folder. If you see `No such file or directory`, check where the app was saved.
+4. Note any Terminal output. If there is none, note whether DrawerLand disappears from the Dock or keeps running without a window. If it quits, look for a DrawerLand crash report from the same time in the macOS **Console** app.
+5. When reporting the problem on [GitHub Issues](https://github.com/Heavenlypl/DrawerLand/issues), include your Mac model, macOS and DrawerLand versions, and the exact message or relevant part of the report. Remove personal data such as usernames and private paths before posting.
 
 **This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
 
