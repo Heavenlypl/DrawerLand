@@ -1,5 +1,6 @@
 static NSString *const wbListerFontFamilyKey=@"ListerListFontFamily";
 static NSString *const wbListerFontSizeKey=@"ListerListFontSize";
+static NSString *const wbListerSizePreferenceNotification=@"WBGlobalListerSizeChanged";
 enum { wbListerFontMin=10, wbListerFontMax=24, wbListerFontDefault=13 };
 static NSInteger wbListerFontSize(NSUserDefaults *d) {
     id v=[d objectForKey:wbListerFontSizeKey];

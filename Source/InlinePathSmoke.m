@@ -123,6 +123,15 @@ static int wb104Run(NSString *fixture,NSString *locale) {
 
     [a.folderCreateButton performClick:nil]; folder=a.inlineNewFolderEditor;
     if(!folder)return 160;
+    wb104Type(folder,@"Anulowany przyciskiem");
+    if(![folder.cancelButton.title isEqual:DL(@"ui.cancel")] || !folder.cancelButton.enabled ||
+       NSMinX(folder.cancelButton.frame)<NSMaxX(folder.name.frame) ||
+       NSMaxX(folder.cancelButton.frame)>NSWidth(folder.bounds))return 165;
+    [folder.cancelButton performClick:nil];
+    if(a.inlineNewFolderEditor || folder.superview || window.firstResponder!=a.table ||
+       [NSFileManager.defaultManager fileExistsAtPath:[[root URLByAppendingPathComponent:@"Anulowany przyciskiem"] path]])return 166;
+    [a.folderCreateButton performClick:nil]; folder=a.inlineNewFolderEditor;
+    if(!folder)return 167;
     wb104Type(folder,@"Nowy katalog łąka");
     if(!wb104RunTextCommand(window,@"\r",36) ||
        !wb104Wait(^BOOL{return !a.inlineNewFolderEditor&&!a.listingBusy;}) || window.attachedSheet)return 161;
@@ -131,6 +140,14 @@ static int wb104Run(NSString *fixture,NSString *locale) {
     if(![NSFileManager.defaultManager fileExistsAtPath:created isDirectory:&isFolder] || !isFolder ||
        ![[[a.items valueForKey:@"name"] valueForKey:@"precomposedStringWithCanonicalMapping"] containsObject:@"Nowy katalog łąka"])return 162;
 
+    [a.folderCreateButton performClick:nil]; folder=a.inlineNewFolderEditor;
+    if(!folder || ![folder.confirmButton.title isEqualToString:@"OK"] ||
+       NSMinX(folder.confirmButton.frame)<NSMaxX(folder.name.frame) ||
+       NSMaxX(folder.confirmButton.frame)>NSMinX(folder.cancelButton.frame))return 168;
+    wb104Type(folder,@"Folder przyciskiem OK");
+    [folder.confirmButton performClick:nil];
+    if(!wb104Wait(^BOOL{return !a.inlineNewFolderEditor && !a.listingBusy;}) ||
+       ![NSFileManager.defaultManager fileExistsAtPath:[[root URLByAppendingPathComponent:@"Folder przyciskiem OK"] path]])return 169;
     [a.folderCreateButton performClick:nil]; folder=a.inlineNewFolderEditor;
     if(!folder)return 163;
     wb104Type(folder,@"Nie twórz");

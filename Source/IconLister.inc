@@ -69,6 +69,7 @@ static NSSize wbIconTileSize(NSInteger iconSize) {
 
 @interface WBIconTile : NSCollectionViewItem
 @property WBIconArtworkRequest *artwork;
+@property(nonatomic) BOOL compareMarked,patternCurrent;
 -(void)cancelArtwork;
 -(void)fitArtworkSize:(NSInteger)iconSize;
 @property NSTextField *nameField;
@@ -96,6 +97,12 @@ static NSSize wbIconTileSize(NSInteger iconSize) {
     self.picture.frame=NSMakeRect((width-iconSize)/2,42,iconSize,iconSize-5);
     self.nameField.frame=NSMakeRect(4,4,width-8,34);
 }
+-(void)updateMarker {
+    self.view.layer.borderWidth=(self.compareMarked || self.patternCurrent)?2:0;
+    self.view.layer.borderColor=wbThemeColor(self.patternCurrent?WBThemeSearchBlueMarker:WBThemeSearchAmberMarker).CGColor;
+}
+-(void)setCompareMarked:(BOOL)value {_compareMarked=value;[self updateMarker];}
+-(void)setPatternCurrent:(BOOL)value {_patternCurrent=value;[self updateMarker];}
 -(void)setSelected:(BOOL)selected {
     [super setSelected:selected];
     self.view.layer.backgroundColor=selected?NSColor.selectedContentBackgroundColor.CGColor:NSColor.clearColor.CGColor;

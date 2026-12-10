@@ -427,7 +427,7 @@ static NSString *const WBNetworkCustom=@"custom";
 @interface WBNetworkStatusView:NSView
 @end
 @implementation WBNetworkStatusView {
-    NSTextField *_labels[2],*_values[2];
+    NSTextField *_title,*_labels[2],*_connections[2],*_values[2];
     NSButton *_button;
     NSTimer *_timer;
     BOOL _sampling;
@@ -436,19 +436,33 @@ static NSString *const WBNetworkCustom=@"custom";
 -(instancetype)initWithFrame:(NSRect)f {
     if(!(self=[super initWithFrame:f]))return nil;
     self.autoresizingMask=NSViewMinXMargin|NSViewMinYMargin;
-    NSTextField *title=WBNetLabel(DL(@"net.network"),13,NSFontWeightSemibold);
-    title.frame=NSMakeRect(0,108,230,18);[self addSubview:title];
+    _title=WBNetLabel(WBDesktopReadoutHeadingText(DL(@"net.network")),WBDesktopReadoutHeading,NSFontWeightSemibold);
+    _title.alignment=NSTextAlignmentLeft; _title.textColor=wbThemeColor(WBThemeChartInk); [self addSubview:_title];
     for(NSUInteger i=0;i<2;i++){
-        _labels[i]=WBNetLabel(@"",13,NSFontWeightMedium);_values[i]=WBNetLabel(@"",12,NSFontWeightRegular);
-        _labels[i].frame=NSMakeRect(0,85-38*i,230,18);_values[i].frame=NSMakeRect(0,67-38*i,230,18);
-        [self addSubview:_labels[i]];[self addSubview:_values[i]];
+        _labels[i]=WBNetLabel(WBDesktopReadoutHeadingText(DL(i?@"net.ethernet":@"net.wifi")),WBDesktopReadoutHeading,NSFontWeightSemibold);
+        _connections[i]=WBNetLabel(@"",WBDesktopReadoutBody,NSFontWeightRegular);
+        _values[i]=WBNetLabel(@"",WBDesktopReadoutBody,NSFontWeightRegular);
+        for(NSTextField *field in @[_labels[i],_connections[i],_values[i]]) {
+            field.alignment=NSTextAlignmentLeft; field.textColor=wbThemeColor(WBThemeChartInk); [self addSubview:field];
+        }
     }
     _button=[NSButton buttonWithTitle:DL(@"net.speedtest") target:self action:@selector(openNetworkTest:)];
     _button.frame=NSMakeRect(0,0,145,27);_button.bezelStyle=NSBezelStyleRounded;
     _button.toolTip=DL(@"net.tip");
     [self addSubview:_button];
-    [self updateLinks:@[]];
+    [self updateLinks:@[]]; [self layout];
     return self;
+}
+-(void)layout {
+    [super layout];
+    CGFloat width=NSWidth(self.bounds),top=NSHeight(self.bounds);
+    _title.frame=NSMakeRect(0,top-25,width,25);
+    for(NSUInteger i=0;i<2;i++){
+        CGFloat headerY=top-53-77*i;
+        _labels[i].frame=NSMakeRect(0,headerY,width,25);
+        _connections[i].frame=NSMakeRect(0,headerY-22,width,22);
+        _values[i].frame=NSMakeRect(0,headerY-44,width,22);
+    }
 }
 -(NSView *)hitTest:(NSPoint)point {
     // All passive readouts remain desktop click-through; only Speedtest receives clicks.
@@ -482,13 +496,13 @@ static NSString *const WBNetworkCustom=@"custom";
         NSString *name=DL(wifi?@"net.wifi":@"net.ethernet");
         NSDictionary *link=nil;
         for(NSDictionary *candidate in links)if([candidate[@"wifi"] boolValue]==wifi){link=candidate;break;}
-        NSString *row=[NSString stringWithFormat:@"%@: %@",name,WBLinkDescription(link)];
+        NSString *row=WBLinkDescription(link);
         if([link[@"primary"] boolValue])row=[row stringByAppendingFormat:@" · %@",DL(@"net.primary")];
-        _labels[i].stringValue=row;
+        _connections[i].stringValue=row;
         _values[i].stringValue=WBLinkValues(link,NO);
         NSString *accessible=WBLinkValues(link,YES);
         _values[i].accessibilityLabel=[NSString stringWithFormat:@"%@: %@",name,accessible];
-        _labels[i].toolTip=_values[i].toolTip=accessible.length?[NSString stringWithFormat:@"%@\n%@",row,accessible]:row;
+        _labels[i].toolTip=_connections[i].toolTip=_values[i].toolTip=accessible.length?[NSString stringWithFormat:@"%@\n%@",row,accessible]:row;
     }
 }
 -(void)openNetworkTest:(id)sender {

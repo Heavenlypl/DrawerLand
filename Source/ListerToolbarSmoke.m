@@ -10,24 +10,9 @@ static BOOL spin(BOOL (^ready)(void)) {
     return ready();
 }
 
-static NSTextField *fieldForName(NSView *view) {
-    if([view isKindOfClass:NSTextField.class] && [(NSTextField *)view isEditable])return (NSTextField *)view;
-    for(NSView *child in view.subviews){NSTextField *found=fieldForName(child);if(found)return found;}
-    return nil;
-}
-static NSButton *buttonNamed(NSView *view,NSString *title) {
-    if([view isKindOfClass:NSButton.class] && [[(NSButton *)view title] isEqualToString:title])return (NSButton *)view;
-    for(NSView *child in view.subviews){NSButton *found=buttonNamed(child,title);if(found)return found;}
-    return nil;
-}
 static BOOL submit(Desk *desk,NSString *name) {
-    NSWindow *sheet=desk.window.attachedSheet;
-    NSTextField *field=fieldForName(sheet.contentView);
-    NSButton *button=buttonNamed(sheet.contentView,DL(@"ui.new_folder_create"));
-    if(!field || !button)return NO;
-    field.stringValue=name;
-    [sheet makeFirstResponder:button]; [button performClick:nil];
-    return YES;
+    if(!desk.inlineNewFolderEditor)return NO;
+    [desk submitInlineNewFolder:name];return YES;
 }
 static NSEvent *eventForHover(NSView *view) {
     NSPoint pos=[view convertPoint:NSMakePoint(NSMidX(view.bounds),NSMidY(view.bounds)) toView:nil];
@@ -83,14 +68,14 @@ int main(int argc,char **argv){
     CHECK(!desk.folderCreateButton.enabled,15);
     [desk navigate:root remember:NO completion:nil];
     CHECK(spin(^BOOL{return desk.listLoaded && !desk.listingBusy;}) && desk.items.count==1 && desk.folderCreateButton.enabled,16);
-    NSArray *iconButtons=@[desk.roleCopyButton,desk.roleMoveButton,desk.folderCreateButton];
+    NSArray *iconButtons=@[desk.roleCopyButton,desk.roleMoveButton,desk.viewModeButton,desk.folderCreateButton];
     for(NSButton *button in iconButtons){
         CHECK(button.title.length==0 && button.image!=nil && button.imagePosition==NSImageOnly &&
               NSWidth(button.frame)<=49 && button.accessibilityLabel.length && !button.toolTip.length,17);
     }
     [desk updateDriveStrip:@[]];
     CHECK(NSMaxX(desk.folderCreateButton.frame)<NSMinX(desk.driveStrip.frame) &&
-          NSWidth(desk.driveStrip.frame)>=40 && NSMaxX([desk.table rectOfColumn:2])<=NSWidth(desk.table.enclosingScrollView.contentView.bounds)+1,18);
+          !desk.driveStrip.hasHorizontalScroller && desk.driveOverflowButton.isHidden && NSMaxX([desk.table rectOfColumn:2])<=NSWidth(desk.table.enclosingScrollView.contentView.bounds)+1,18);
 
     NSUserDefaults *ud=NSUserDefaults.standardUserDefaults;
     NSDictionary *saved=[ud volatileDomainForName:NSArgumentDomain] ?: @{};
@@ -111,7 +96,7 @@ int main(int argc,char **argv){
     [desk clearListerTooltipViews]; [ud setVolatileDomain:saved forName:NSArgumentDomain];
 
     [desk.folderCreateButton performClick:nil];
-    CHECK(spin(^BOOL{return app.window.attachedSheet!=nil;}) && desk.items.count==1,22);
+    CHECK(spin(^BOOL{return desk.inlineNewFolderEditor!=nil;}) && desk.items.count==1,22);
     CHECK(submit(desk,@"Zażółć toolbar") && desk.items.count>=1,23);
     CHECK(spin(^BOOL{return !desk.newFolderBusy && !desk.listingBusy && desk.items.count==2;}),24);
     CHECK([fm fileExistsAtPath:[[root URLByAppendingPathComponent:@"Zażółć toolbar"] path]],25);
@@ -122,15 +107,15 @@ int main(int argc,char **argv){
     NSEvent *shortcut=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
         modifierFlags:NSEventModifierFlagCommand|NSEventModifierFlagShift timestamp:0
         windowNumber:app.window.windowNumber context:nil characters:@"N" charactersIgnoringModifiers:@"N" isARepeat:NO keyCode:45];
-    CHECK([edit performKeyEquivalent:shortcut] && spin(^BOOL{return app.window.attachedSheet!=nil;}),27);
+    CHECK([edit performKeyEquivalent:shortcut] && spin(^BOOL{return desk.inlineNewFolderEditor!=nil;}),27);
     CHECK(submit(desk,@"Keyboard folder") && spin(^BOOL{return !desk.newFolderBusy && !desk.listingBusy && desk.items.count==3;}),28);
     CHECK([fm fileExistsAtPath:[[root URLByAppendingPathComponent:@"Keyboard folder"] path]],29);
     [desk.folderCreateButton performClick:nil];
-    CHECK(spin(^BOOL{return app.window.attachedSheet!=nil;}) && submit(desk,@"Existing.txt") &&
-          spin(^BOOL{return !desk.newFolderBusy && !app.window.attachedSheet && desk.fileDecision!=nil;}),30);
+    CHECK(spin(^BOOL{return desk.inlineNewFolderEditor!=nil;}) && submit(desk,@"Existing.txt") &&
+          spin(^BOOL{return !desk.newFolderBusy && desk.inlineNewFolderEditor.status.stringValue.length && !desk.inlineNewFolderEditor.status.hidden;}),30);
     CHECK(desk.items.count==3 &&
           [[@"untouched" dataUsingEncoding:NSUTF8StringEncoding] isEqual:[NSData dataWithContentsOfURL:existing]],31);
-    [desk closeFileDecision];
+    [desk closeNewFolderEditor];
     [desk navigate:computerURL() remember:NO completion:nil];
     CHECK(!desk.folderCreateButton.enabled && ![app validateMenuItem:item],32);
     CHECK(spin(^BOOL{return !desk.listingBusy;}),33);

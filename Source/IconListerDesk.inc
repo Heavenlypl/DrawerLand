@@ -11,7 +11,7 @@
     grid.collectionViewLayout=layout; grid.autoresizingMask=NSViewWidthSizable;
     grid.selectable=YES; grid.allowsMultipleSelection=YES; grid.backgroundColors=@[NSColor.controlBackgroundColor];
     [grid registerClass:WBIconTile.class forItemWithIdentifier:@"WBIconTile"];
-    [grid registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
+    [grid registerForDraggedTypes:wbListerDropTypes()];
     [grid setDraggingSourceOperationMask:NSDragOperationCopy forLocal:YES];
     [grid setDraggingSourceOperationMask:NSDragOperationCopy forLocal:NO];
     self.iconGrid=grid; self.iconScroll=scroll;
@@ -33,6 +33,7 @@
     grid.revealFolder=^(NSURL *u){[weak navigate:u remember:YES completion:nil];};
     grid.handleKey=^BOOL(NSEvent *e) {
         Desk *owner=weak; if(!owner)return NO;
+        if(owner.table.configuredKey && owner.table.configuredKey(e))return YES;
         NSEventModifierFlags mods=e.modifierFlags&(NSEventModifierFlagCommand|NSEventModifierFlagShift|NSEventModifierFlagControl|NSEventModifierFlagOption);
         if(mods==NSEventModifierFlagCommand){
             NSString *key=e.charactersIgnoringModifiers.lowercaseString;
@@ -41,9 +42,9 @@
             if([key isEqual:@"x"]){[owner cutSelectedFiles];return YES;}
             if([key isEqual:@"a"]){[owner.table selectAll:nil];[owner syncIconSelection];return YES;}
         }
-        if([owner handleFindKey:e]){[owner showGridSelection];return YES;}
+        if([owner handleFindKey:e])return YES;
         if(mods==0 && e.keyCode==49){[owner.table togglePreview:nil];return YES;}
-        if(mods==0 && (e.keyCode==36 || e.keyCode==76)){[owner openCurrent:nil];return YES;}
+        if(!owner.table.configuredKey && mods==0 && (e.keyCode==36 || e.keyCode==76)){[owner openCurrent:nil];return YES;}
         if((mods==0 && e.keyCode==117) || (mods==NSEventModifierFlagCommand && e.keyCode==51))
             return owner.table.trashKey?owner.table.trashKey(e.isARepeat):NO;
         return NO;
@@ -74,6 +75,7 @@
     NSUInteger current=(NSUInteger)self.listingMode,next=(current+1)%3;
     wbMakeListerIcon(self.viewModeButton,symbols[current],@"▦");
     NSString *hint=[NSString stringWithFormat:DL(@"ui.listing_mode_hint"),modes[current],modes[next]];
+    hint=[hint stringByAppendingFormat:@"\n%@",DL(@"ui.lister_size_rmb_hint")];
     wbSetListerHint(self.viewModeButton,self.pane,hint,wbListerActionHintsKey);
 }
 -(void)cycleListingMode:(id)sender {
@@ -102,6 +104,10 @@
         }
         [self.window makeFirstResponder:self.table]; [self visibleRowsChanged:nil];
     }
+    if(self.listerSizePopover.shown) [self configureListerSizePopover];
+    // Switching from the toolbar both changes mode and exposes its control.
+    // Keyboard shortcuts preserve their existing, unobtrusive cycle behavior.
+    if(sender==self.viewModeButton)[self showListerSizePopover:sender];
 }
 -(void)setItems:(NSArray<NSDictionary *> *)items {
     _items=items;
@@ -163,8 +169,10 @@
     tile.nameField.stringValue=name; tile.nameField.toolTip=name; tile.view.toolTip=name;
     [tile.view setAccessibilityLabel:name];
     tile.view.alphaValue=deleted?.42:1;
+    tile.compareMarked=[self compareMarkedAtIndex:index.item];
+    tile.patternCurrent=(NSInteger)index.item==self.primaryFindRow && [self.findRows containsIndex:index.item];
     tile.picture.contentTintColor=isFolder?wbThemeColor(WBThemeFolderGlyph):wbThemeColor(WBThemeInk);
-    NSString *symbol=entry[@"volume"]?@"externaldrive.fill":isApp?@"app":isFolder?@"folder.fill":isImage?@"photo":@"doc";
+    NSString *symbol=wbNetworkGlyph(entry)?: (entry[@"volume"]?@"externaldrive.fill":isApp?@"app":isFolder?@"folder.fill":isImage?@"photo":@"doc");
     tile.picture.image=[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
     if(deleted || (!isApp && !isImage))return tile;
     static NSCache<NSString *,NSImage *> *cache; static NSOperationQueue *queue,*cloudQueue;
@@ -236,10 +244,11 @@
     // The collection view validates periodically even on macOS builds that don't
     // deliver the view's own draggingUpdated: for every tile.
     [self.iconGrid updateSpring:info];
-    if(!(info.draggingSourceOperationMask&NSDragOperationCopy) || !fileURLs(info.draggingPasteboard).count)return NSDragOperationNone;
     NSInteger i=[self.iconGrid.spring holdsOpenAt:info]?-1:[self.iconGrid itemAtWindowPoint:info.draggingLocation];
     NSTableViewDropOperation tableOp=NSTableViewDropOn;
-    NSURL *dst=[self copyTargetForRow:i operation:&tableOp]; if(!dst)return NSDragOperationNone;
+    NSURL *dst=[self copyTargetForRow:i operation:&tableOp];
+    NSDragOperation accepted=[self listerDropOperation:info into:dst];
+    if(accepted==NSDragOperationNone)return accepted;
     if(i>=0 && !wbSameListerURL(dst,self.directory)){
         if(index)*index=[NSIndexPath indexPathForItem:(NSUInteger)i inSection:0];
         if(operation)*operation=NSCollectionViewDropOn;
@@ -247,14 +256,12 @@
         if(index)*index=[NSIndexPath indexPathForItem:self.items.count inSection:0];
         if(operation)*operation=NSCollectionViewDropBefore;
     }
-    return NSDragOperationCopy;
+    return accepted;
 }
 -(BOOL)collectionView:(NSCollectionView *)grid acceptDrop:(id<NSDraggingInfo>)info indexPath:(NSIndexPath *)index dropOperation:(NSCollectionViewDropOperation)operation {
-    if(!(info.draggingSourceOperationMask&NSDragOperationCopy))return NO;
     NSInteger i=[self.iconGrid.spring holdsOpenAt:info]?-1:[self.iconGrid itemAtWindowPoint:info.draggingLocation];
     NSTableViewDropOperation tableOp=NSTableViewDropOn;
-    NSURL *dst=[self copyTargetForRow:i operation:&tableOp]; NSArray *urls=fileURLs(info.draggingPasteboard);
-    if(!dst || !urls.count)return NO;
-    [self queueCopies:urls into:dst];return YES;
+    NSURL *dst=[self copyTargetForRow:i operation:&tableOp];
+    return [self acceptListerDrop:info into:dst];
 }
 

@@ -53,9 +53,9 @@ int main(int argc, const char **argv){
     [test scanSharedFoldersIn:@{}];
     if([folderCache objectForKey:url.path])return 14;
     NSMenu *menu=[test runningAppMenu:NSRunningApplication.currentApplication];
-    if(menu.numberOfItems!=4 || [menu itemAtIndex:2].action!=@selector(quitDockApp:) ||
-       [menu itemAtIndex:3].action!=@selector(askForceQuitDockApp:) ||
-       [test validateMenuItem:[menu itemAtIndex:3]])return 15;
+    if(menu.numberOfItems!=2 || [menu itemAtIndex:0].action!=@selector(quitDockApp:) ||
+       [menu itemAtIndex:1].action!=@selector(askForceQuitDockApp:) ||
+       [test validateMenuItem:[menu itemAtIndex:1]])return 15;
     NSView *parent=[[NSView alloc] initWithFrame:NSMakeRect(0,0,800,600)];
     Desk *desk=[Desk new];desk.smoke=NO;
     [desk buildIn:parent frame:NSMakeRect(0,0,650,510)];

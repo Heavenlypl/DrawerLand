@@ -29,7 +29,7 @@ int main(int argc,char **argv){
     NSDictionary *staleCloud=@{NSURLIsUbiquitousItemKey:@YES,NSURLUbiquitousItemDownloadingStatusKey:NSURLUbiquitousItemDownloadingStatusNotDownloaded};
     NSTimeInterval timeLeft=0;
     TEST(cloudReady(x,staleCloud,nil,job,&timeLeft,&e),"readable data wins over stale iCloud status");
-    NSURL *app=[NSURL fileURLWithPath:[NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:@"File Lister.app"]];
+    NSURL *app=[NSURL fileURLWithPath:[NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:@"Workbench.app"]];
     NSURL *out=copyOne(app,c,&e);
     TEST(out,"signed app copy");
     TEST(wbSameContents(app,out,job),"all signed bundle data matches");

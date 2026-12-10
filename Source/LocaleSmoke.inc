@@ -17,7 +17,7 @@ static int DLRunLocaleSmoke(NSString *directory) {
         return [NSJSONSerialization dataWithJSONObject:@{@"schemaVersion":@1,@"strings":values} options:0 error:NULL]; };
     NSDictionary *custom=DLDecode(document(@{@"ui.view":@"Ansicht", @"ui.edit":@"  "}),&issue);
     if(![custom isEqual:@{@"ui.view":@"Ansicht"}])return 216;
-    NSString *suite=[@"local.filelister.community.smoketest." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSString *suite=[@"local.filelister.community.localesmoketest." stringByAppendingString:NSUUID.UUID.UUIDString];
     NSUserDefaults *d=[[NSUserDefaults alloc] initWithSuiteName:suite];
     NSString *id1=DLSavePack(@" Deutsch ",custom,d,&issue);
     if(!id1 || DLSavePack(@"deutsch",custom,d,&issue)!=nil || DLImports(d).count!=1)return 217;

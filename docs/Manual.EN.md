@@ -1,24 +1,36 @@
-# DrawerLand: User Guide 1.0.5
+# DrawerLand: User Guide 1.1.0
 
-## Before you start
+**This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
+
+**A tip before you start: give this guide to your favourite AI assistant.** Include your app version and say what you want to do. The guide will help it walk you through the right steps instead of guessing from the way Finder works.
+
+> **Important: run DrawerLand in a normal window, not in macOS full-screen mode.** You can enlarge the window to fill nearly the whole screen. In full-screen mode, macOS puts DrawerLand in a separate Space. Clicking its desktop then won't cover windows on your usual desktop. Exit full-screen mode to get that behaviour back.
+
+
+## Quick links
+
+- [Installation](#requirements-and-first-launch) and [startup troubleshooting](#the-dock-icon-bounces-but-no-window-opens)
+- [Windows, folder tree, and network](#windows-and-navigation)
+- [Copy queue, conflicts, and recovery](#queues-conflicts-and-copy-recovery)
+- [Listers and file operations](#3-listers-working-with-files)
 
 I’ve taken care to make DrawerLand work reliably, but this is an early release. It is provided as is, without any guarantee of error-free operation, fitness for a particular purpose, or protection against data loss. You use it at your own risk to the extent permitted by law. This does not limit any rights that cannot be waived.
 
 Back up important data before using the app. Try copying, moving, and permanently deleting test files first, especially on network shares.
 
-### Requirements and first launch
+## Requirements and first launch
 
 - **Hardware:** Apple Silicon Mac (M1 or later). The current package does not run on Intel Macs.
 - **System:** macOS 13 Ventura or later. No Xcode, Rosetta, or extra libraries required. Finder stays in place.
 
 Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenlypl/DrawerLand/releases). Open the disk image, drag DrawerLand onto the **Applications** shortcut, eject the disk image, and open DrawerLand from **Applications**.
 
-**On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you trust that the DMG came from our GitHub releases, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
+**On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you verified that the DMG came from our GitHub releases, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
-### The Dock icon bounces, but no window opens
+## The Dock icon bounces, but no window opens
 
 1. Open ** → About This Mac** and check the chip or processor and the macOS version. This package won't run on an Intel Mac or on macOS older than 13.
-2. If macOS warns that it can't verify the app, see the exception instructions above. Make sure you're opening the copy in **Applications**, not the one on the disk image.
+2. If macOS warns that it can't verify the app, see the exception instructions above. Make sure you are opening the copy in **Applications**, not the one on the disk image.
 3. If no window opens, launch **Terminal** and run:
 
    ```sh
@@ -29,11 +41,45 @@ Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenl
 4. Note any Terminal output. If there is none, note whether DrawerLand disappears from the Dock or keeps running without a window. If it quits, look for a DrawerLand crash report from the same time in the macOS **Console** app.
 5. When reporting the problem on [GitHub Issues](https://github.com/Heavenlypl/DrawerLand/issues), include your Mac model, macOS and DrawerLand versions, and the exact message or relevant part of the report. Remove personal data such as usernames and private paths before posting.
 
-**This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
+## What’s new in 1.1.0
 
-**A tip before you start: give this guide to your favourite AI assistant.** Include your app version and say what you want to do. The guide will help it walk you through the right steps instead of guessing from the way Finder works.
+### Windows and navigation
+- **⌘3** opens three new joined listers side by side: Source on the left, Targets in the middle and on the right. You can resize them as a group, but X closes only the clicked lister. Existing windows stay where they are.
+- **Clone** in the title bar: left-click to open the same folder, right-click to open its parent. The original remains Source and the new lister becomes Target. Copying into the same folder is blocked.
+- Toggle the **folder tree** independently in each lister using the button next to X. Drag the divider to adjust its width. **Computer** contains drives, mounted shares and **Network**. Only the path to the open folder expands initially. Other branches load when you expand them.
+- **Computer → Network** starts discovery of SMB servers advertised over Bonjour on demand. Selecting one hands share selection and login to Finder. If a server is not listed, enter its SMB address or use `⌘K` in Finder.
 
-> **Important: run DrawerLand in a normal window, not in macOS full-screen mode.** You can enlarge the window to fill nearly the whole screen. In full-screen mode, macOS puts DrawerLand in a separate Space. Clicking its desktop then won't cover windows on your usual desktop. Exit full-screen mode to get that behaviour back.
+### Queues, conflicts, and copy recovery
+
+- **In queue** in the lister's copy strip puts the job on hold at a safe stopping point. After the preceding job finishes, the next starts automatically. **Pause** is disabled while queued, but **Cancel** remains available. Unchecking the box lets the job run in parallel.
+- **A problem with one file.** The dialog explains why the copy stopped and names the app using the file if macOS can verify it. **Retry** retries only that file, not the whole transfer. **Skip File** moves on without it. Other queued jobs can proceed while you decide.
+- **A name conflict.** Compare dates, sizes, and available previews for the source and destination. **Replace**, **Skip**, and **Keep Both** resolve the conflict for the current item. The last option adds an unused number before the extension of the copy.
+- **Skip Identical Files** applies only to the current copy job. DrawerLand skips a regular file with the same name only after checking that its SHA-256 checksum matches and that neither file changed while being read. Matching names, sizes, or dates are not enough. If the contents differ or cannot be verified, the normal comparison opens. Nothing is overwritten automatically. When ordinary folders share a name, DrawerLand checks inside them and copies missing items.
+- **Skip All Busy Files** is a separate choice for the current job. It doesn't resolve name conflicts or hide other errors such as insufficient space or permissions.
+After a copy with skips or problems, the report shows three counts: files copied, files skipped by choice, and copy problems. Only the problems are listed by name, destination, and reason. **Copy Report** copies everything to the clipboard; **Close** hides the window. **Last Copy Report** in the application menu reopens the most recent report until the app quits.
+- **After an unexpected exit,** DrawerLand can resume unfinished copies from the last safely recorded point. It does not resume moves. If a file appeared in the destination just before the crash but the app could not record completion, it shows the date, size, and a checksum comparison when readable. You decide what to do with that file. Recovery hasn't been tested on a live SMB share. For important data, verify the copies before deleting the source.
+
+### Selecting, searching and dragging
+In Details and Simple view, start dragging **on the filename** to grab an item. Drag from beside the filename to draw a selection rectangle. Hover over the **name** of a subfolder to open it. Dropping beside the name, even on the same row, targets the current folder. In Icons view, use the tile as before.
+
+The field at the right of the bottom bar searches the current folder. Plain text such as `Tomek` matches a fragment; `.pdf` matches a file extension. In a pattern, `*` matches zero or more characters and `#` matches exactly one character. Patterns match the full name including its extension. `Tom*` matches a prefix, `*dupa` a suffix, `*dupa*` a fragment, `* dupa *` requires spaces on both sides, and `du##` matches a name such as `duet`. The first **Tab** moves from the filter to the first match in the lister. Subsequent presses cycle through matches; **Shift+Tab** goes backwards. Return in the filter selects all matches without hiding other items. **Clear** removes the query. The field makes way for progress during a copy.
+
+### Photos and pages from the browser
+
+- **Photo:** drag the image itself into an open lister, such as Downloads. DrawerLand saves a file when the browser provides image data. If dragging a thumbnail does not provide a file, open the photo and drag from its viewer, or use **Save Image As**.
+- **Page:** drag the icon next to the address into a lister. DrawerLand attempts to save publicly accessible content as a `.webarchive` file you can open later in Safari. This is experimental: it opens the page afresh without signing in, rather than copying the current tab. Script-loaded elements, video and signed-in content may be unavailable. A failed capture does not produce a shortcut in place of the archive.
+
+### Keyboard shortcuts
+- **File operations:** F2 renames (also available in the context menu), ⌘D duplicates, ⌘I shows properties, and ⌘⌥V moves files copied to the clipboard into the current lister.
+- **Navigation:** Return enters the selected folder, Backspace goes to its parent, ⌘⇧G goes to a typed path, and ⌘⌥L opens Downloads.
+- **View:** F5 refreshes the active lister. ⌘⇧. toggles hidden files and folders.
+- **Windows and menus:** use shortcut settings to assign available lister actions and change the defaults. Clicking the path field still selects its text. The View menu can show a cheat sheet with your current shortcuts on either side of the desktop, built into it like the system panel, with matching type and spaced uppercase group headings.
+
+### Comparing listers
+Mark one lister **Source** and the other **Target**. Click **Compare listers** in the Source toolbar. If there are several targets, choose one. The report lists items present on one side only and differences in type, date or size. Highlights appear in the Target without changing selection. Comparison checks metadata in the current folders, not the contents of files or subfolders. It neither copies nor changes anything.
+
+### Task layouts
+Layout buttons live below the network shares on the left, arranged upwards from the bottom. Right-click for **Save Layout** or **Rename**. Left-click to reopen saved listers with their folders, positions and roles. Switching closes the previous recalled layout but keeps independent listers open. Switching is cancelled if the old layout is busy or the new one is unavailable. Settings control the number of visible buttons from 1 to 10 (default 3). Hiding a button does not delete its layout.
 
 ## What DrawerLand does
 
@@ -47,7 +93,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.0.5**. It uses English labels and gives the Polish labels for key controls where useful. DrawerLand starts in English. You can change the interface language in Settings.
+This guide covers **DrawerLand 1.1.0**. It uses English labels and gives the Polish labels for key controls where useful. DrawerLand starts in English. If you choose Polish in Settings, the window title reads **Szuflandia**.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -86,7 +132,7 @@ Right-click a running app for three handy commands:
 
 **View → Floating App Bar** undocks the right sidebar so you can still reach it above the windows you bring forward. When the bar is docked, bringing some apps forward can send previously raised windows behind the DrawerLand desktop. If you want several windows in front on the same desktop, turn on the floating bar and bring those apps forward from it, one by one. Windows you've already raised stay in front. You can still use the macOS Dock independently.
 
-Next to the right sidebar you'll find system information such as CPU load, available memory, and free disk space. CPU or SoC temperature appears if your Mac provides a reading. Otherwise DrawerLand shows the thermal state.
+Next to the right sidebar you'll find system information such as CPU load, available memory, and free disk space. Below the drives, **NETWORK** shows separate Wi-Fi and Ethernet blocks with status, IP and link speed. CPU or SoC temperature appears if your Mac provides a reading. Otherwise DrawerLand shows the thermal state.
 
 ## 3. Listers: working with files
 
@@ -105,13 +151,13 @@ Next to the right sidebar you'll find system information such as CPU load, avail
 
 After entering a new folder name, click **OK** or press **Return**. **Cancel** and **Esc** close the field without creating anything.
 
+When the lister toolbar is too narrow for every drive, use **More drives and shares** to open the ones that did not fit. Visible icons are not clipped.
+
 ### Three lister views
 
 The button next to **Move** cycles this lister through **Details** (name, modification date and size), **Simple** (name and size), and **Icons**. Apps show their own icons, with two lines for each filename. Hover to reveal the full name. Thumbnails load in the background for visible images only. DrawerLand can ask iCloud to download that visible image if needed, not the entire folder. Unavailable, oversized, and unreadable files keep their standard icons. Holding a dragged file over a folder opens it in this view too. You can keep working while thumbnails load.
 
-In **Settings → Icon size in listers**, move the slider and click **Save**. The size updates in all listers in **Icons** mode without changing label text or toolbar buttons.
-
-In **Settings → List font**, choose a font family and size for rows in **Details** and **Simple**. Icon captions are unaffected.
+Left-click to change the view and open its slider below the button. Right-click opens the slider without changing the view. In **Details** and **Simple**, the slider adjusts the text size with its point value beside the slider. In **Icons**, it adjusts icon size live without a number. The two values are saved separately and apply to all folders. **Settings → List Font** only sets the font family.
 
 ### Snapping and joined listers
 
@@ -125,9 +171,9 @@ To separate a lister, drag its title bar away until the edges no longer touch, t
 
 ### Finding, previewing, and inspecting files
 
-Start typing with the file list active. DrawerLand finds matching names even when the text occurs in the middle, such as “April” in “Notes – April.pdf”. The first match is selected, and the other matches are marked in a different colour. Press **Tab** for the next match, **Shift+Tab** for the previous one, or **Esc** to end the search. This searches the current list, not the whole disk or the contents of documents.
+See [search and patterns](#selecting-searching-and-dragging) for finding files in the current folder.
 
-Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. If the selected file is only in iCloud, the app requests a download of that file alone, not the entire folder. If you select a different file while it downloads, the earlier preview will not replace your newer selection. Right-click in the list for **Open**, **Open With…**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. Press `⌘I` to get info about the selected item. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
+Select a file and press **Space** for Quick Look. With the preview open, the Up and Down arrow keys switch files. If the selected file is only in iCloud, the app requests a download of that file alone, not the entire folder. If you select a different file while it downloads, the earlier preview will not replace your newer selection. Right-click in the list for **Open**, **Open With…**, **Rename**, **Copy**, **Cut**, **Paste**, **Delete**, and **Get Info**. Press `⌘I` to get info about the selected item. The status bar at the bottom shows the number of folders and files. When you select items, it shows how many of each type you've selected and the total size once it's been calculated.
 
 **Get Info** (`⌘I`) shows each selected item’s name, type and size (e.g. “Disk image (DMG)” or “JPEG image”), followed by their total size. If some sizes are unavailable, it shows the known total instead. The lister underneath remains visible.
 
@@ -137,11 +183,11 @@ Select a file and press **Space** for Quick Look. With the preview open, the Up 
 
 **From one lister to several:** open the source folder and your destination folders. Click **SOURCE** (*ŹRÓDŁO*) in the listers you want to turn into a **TARGET** (*CEL*). Then select the files in the source lister and click the **Copy icon** in its toolbar. One command copies the files to every marked target. To use the **Move** icon, mark exactly one target. Both controls use icons rather than text labels. If you haven't marked a target, a message appears near the pointer. It tells you to click **SOURCE** in the destination lister to change it to **TARGET**. DrawerLand doesn't open a folder picker or start the operation. If moving to a different volume isn't available, copy instead and check the result before deleting the original.
 
-Use the progress bar controls to pause, resume, or cancel a copy. You can keep working in other listers while a transfer runs. That doesn't mean several transfers must write to the disk at the same time. If a name conflicts, you can choose **Replace**, **Skip File** or **Skip Identical** when DrawerLand detects an identical file, or **Cancel**.
+Use the progress strip to pause, resume, queue or cancel a copy. You can keep working in other listers while a transfer runs. See [conflict choices, the report, and recovery](#queues-conflicts-and-copy-recovery).
 
 **Transfer progress:** the segmented bar shows data transferred and the total size when known (for example, 2.4 GB of 8.1 GB). A separate count shows completed files (for example, 37 of 120 files). When the total byte size is unknown, the bar does not guess the percentage. The file counter does not guess the total file count. The app may still be finalising the write after the data has transferred. Wait for it to finish before disconnecting a drive or share.
 
-**What stays after cancellation?** Each selected item is copied separately, first to a hidden temporary directory on the destination volume. A file or a whole folder appears under its final name only when that item is complete. If you select five folders and click **Cancel** while the fourth is being copied, the first three remain at the destination, the incomplete fourth copy is removed, and copying the fifth never starts. The originals are unchanged. If you only want a break and plan to continue in the same session, choose **Pause**, then **Resume**.
+**What stays after cancellation?** Each selected item is copied separately, first to a hidden temporary directory on the destination volume. A file or a whole folder appears under its final name only when that item is complete. If you select five folders and click **Cancel** while the fourth is being copied, the first three remain at the destination, the incomplete fourth copy is removed, and copying the fifth never starts. The originals are unchanged. When adding missing files to an existing folder, files already saved to the destination stay there. If you only want a break and plan to continue in the same session, choose **Pause**, then **Resume**.
 
 Left-click the Delete button to move the selection to Trash. With the file list active, **Delete** and `⌘Backspace` do the same thing. These keys do not move files to Trash when you are editing the path. Right-click it to get a separate confirmation for permanent deletion. On a share that doesn't support Trash, DrawerLand shouldn't fall back to permanent deletion without asking.
 
@@ -157,7 +203,7 @@ In **Settings → Sort order**, choose **Folders first** or **Files and folders 
 
 When you open a large folder, DrawerLand can show the filenames before it has gathered all the details. Returning to a known folder uses the last available listing while DrawerLand checks for changes in the background. Folder sizes can take a little longer to appear. A cached listing doesn't mean a disconnected share is still available. To check for changes right away, choose **Refresh** or press `⌘R`.
 
-**Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
+**Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If all drive icons don’t fit, use the arrow to open the remaining shortcuts. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
 
 **Disks and shares:** the system disk is separate from other physical disks. Below the physical disks is a separate **Shares** section. All disk bars are the same length.
 
@@ -180,6 +226,6 @@ In **Settings**, select **English** or **Polski**, save, and reopen the app. To 
 
 ## Checking for updates
 
-Choose **DrawerLand → Check for Updates…** to check the latest public release on GitHub manually. If a newer version is available, you can open the release page. The app does not download or install updates automatically.
+Choose **DrawerLand → Check for Updates…** to check the public **DrawerLand** release on GitHub manually. The app does not download or install anything automatically.
 
-[See what changed in 1.0.5 (English and Polish).](../CHANGELOG.md)
+[See what changed in 1.1.0 (English and Polish).](../CHANGELOG.md)

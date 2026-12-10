@@ -25,14 +25,14 @@ int main(void) {
     [grip mouseDragged:event(NSEventTypeLeftMouseDragged,261,534)];
     CHECK(NSEqualRects(a.frame,NSMakeRect(240,290,520,280)),"capture the upper edge after pulling free");
     [grip mouseDragged:event(NSEventTypeLeftMouseDragged,234,534)];
-    CHECK(NSEqualRects(a.frame,NSMakeRect(224,284,520,280)),"side release also releases the alignment");
+    CHECK(NSEqualRects(a.frame,NSMakeRect(224,290,520,280)),"side release opens a gap but preserves the independent alignment");
     [grip mouseUp:event(NSEventTypeLeftMouseUp,234,534)];
     CHECK(grip.magneticDrag==nil,"mouse-up clears held targets");
 
     a.frame=NSMakeRect(765,315,520,280); b.frame=NSMakeRect(240,230,520,340);
     [grip mouseDown:event(NSEventTypeLeftMouseDown,800,550)];
     [grip mouseDragged:event(NSEventTypeLeftMouseDragged,800,532)];
-    CHECK(NSEqualRects(a.frame,NSMakeRect(760,290,520,280)),"right side, moving down to upper edge first");
+    CHECK(NSEqualRects(a.frame,NSMakeRect(765,290,520,280)),"right side, moving down aligns upper edge without closing the gap");
     [grip mouseUp:event(NSEventTypeLeftMouseUp,800,532)];
 
     WBMagneticDrag *d=start(215);
@@ -50,7 +50,7 @@ int main(void) {
 
     d=start(5);
     raw=NSMakeRect(245,574,520,280);
-    CHECK(NSEqualRects(wbDragMagneticFrame(raw,a,d),NSMakeRect(245,570,520,280)),"existing top/bottom adjacency remains");
+    CHECK(NSEqualRects(wbDragMagneticFrame(raw,a,d),NSMakeRect(240,570,520,280)),"top/bottom adjacency also aligns the nearest vertical side");
     d=start(5);
     b.zoomed=YES;
     CHECK(NSEqualRects(wbDragMagneticFrame(raw,a,d),raw),"zoomed pane never attracts");

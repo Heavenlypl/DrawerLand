@@ -1,8 +1,10 @@
 # DrawerLand
 
-[Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon
+[Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon · macOS 13 Ventura or later
 
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
+
+**New in 1.1.0:** Three joined listers, an optional folder tree, and layout presets; filename patterns and a keyboard cheat sheet; a copy queue with per-file retry or skip and a report you can copy. See the [complete changes](CHANGELOG.md). Install by dragging the app to Applications; see the [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch) if macOS requires an exception.
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
@@ -51,6 +53,8 @@ These screenshots are from an earlier build, when the app was still called Workb
 ![Several open apps above the desktop, with the news reader in front](screenshots/04-apps-reader.jpg)
 
 ## Polski
+
+**Nowości w 1.1.0:** trzy sklejone listery, opcjonalne drzewo folderów, zapisywanie układów, wyszukiwanie po wzorcu i ściągawka skrótów. Przy kopiowaniu możesz skolejkować zadania, ponowić lub pominąć pojedynczy plik i skopiować raport. Zobacz [pełną listę zmian](CHANGELOG.md). Przeciągnij aplikację do Aplikacji; jeśli macOS potrzebuje wyjątku, zajrzyj do [instrukcji pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
 
 DrawerLand to inne spojrzenie na macOS i jego Findera. Powstał po to, żeby szybciej pracować z plikami i wygodniej korzystać z Maca. Może i tracimy trochę efektownych okienek i animacji, ale zyskujemy szybkość i ergonomię. A to w codziennej pracy często ważniejsze. Filozofia tego pulpitu i menedżera plików jest inna niż ta, do której przyzwyczaił Cię macOS. Może Ci się spodoba.
 
