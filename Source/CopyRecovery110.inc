@@ -189,8 +189,17 @@ static BOOL wbRecoveryTree(NSURL *src,NSURL *staged,NSURL *privateStage,WBCopyJo
             NSSet *wanted=[NSSet setWithArray:children];
             for(NSString *file in known)if(![wanted containsObject:file]){if(err)*err=wbRecError(@"recovery.changed");return NO;}
         }
-        for(NSString *file in children) @autoreleasepool {
-            if(!wbRecoveryTree([src URLByAppendingPathComponent:file],[staged URLByAppendingPathComponent:file],privateStage,job,depth+1,err))return NO;
+        for(NSString *file in children) {
+            // Retain a child's error before draining its per-entry autorelease pool.
+            // Passing the caller's autoreleasing out pointer through the pool would
+            // hand a dangling NSError to the outer worker on cancellation or failure.
+            NSError *childError=nil;
+            BOOL copied;
+            @autoreleasepool {
+                copied=wbRecoveryTree([src URLByAppendingPathComponent:file],
+                    [staged URLByAppendingPathComponent:file],privateStage,job,depth+1,err?&childError:NULL);
+            }
+            if(!copied){if(err)*err=childError;return NO;}
         }
         int meta=wbRecoveryLeafCopy(src,staged,job,COPYFILE_METADATA|COPYFILE_NOFOLLOW);
         if(meta){if(err)*err=wbFileError(meta,src);return NO;}

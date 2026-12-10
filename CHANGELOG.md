@@ -4,6 +4,8 @@
 
 ## Polski
 
+**Zaktualizowany instalator (build 110.1).** Anulowanie kopiowania dużego katalogu nie zamyka już aplikacji. Odświeżanie nie chowa pierwszego wiersza pod nagłówkiem; w środku listy zachowuje pozycję i zaznaczenie. Numer wersji pozostaje 1.1.0.
+
 - **Okna i układy.** `⌘3` otwiera trzy nowe, sklejone listery: Źródło i dwa Cele. Z belki sklonujesz folder lub jego poziom wyżej. Zapisane układy można nazwać i przywoływać bez zamykania niezależnych listerów.
 - **Nawigacja i wygląd.** Każdy lister ma opcjonalne drzewo folderów. Widok **Sieć** wyszukuje przez Bonjour serwery SMB, a logowaniem zajmuje się Finder. Przycisk widoku ma kontekstowy suwak wielkości pisma lub ikon. Na wąskim pasku napędów pozostałe ikony są dostępne pod strzałką.
 - **Zaznaczanie i skróty.** Przeciągaj pliki za nazwę, a zacznij obok niej, żeby narysować prostokąt zaznaczenia. Dolne pole przyjmuje zwykły tekst i wzorce `*` i `#`. **Tab** przechodzi między trafieniami, **Enter** zaznacza wszystkie. Własne skróty widać na wtopionej w pulpit ściągawce z wyrównanymi opisami.
@@ -15,6 +17,8 @@
 [Instrukcja po polsku](docs/Instrukcja.PL.md) · [Poprzednie wydanie 1.0.5](https://github.com/Heavenlypl/DrawerLand/releases/tag/v1.0.5)
 
 ## English
+
+**Updated installer (build 110.1).** Cancelling a large folder copy no longer closes the app. Refresh no longer hides the first row behind the column header; it preserves scroll position and selection when you are further down the list. The version remains 1.1.0.
 
 - **Windows and layouts.** `⌘3` opens three new joined listers: one Source and two Targets. Clone the current folder or its parent from the title bar. Name and recall saved layouts without closing independent listers.
 - **Navigation and appearance.** Each lister has an optional folder tree. **Network** discovers SMB servers via Bonjour and leaves sign-in to Finder. The view button offers a contextual list-text or icon-size slider. On narrow toolbars, remaining drive shortcuts sit behind the arrow.

@@ -2920,9 +2920,21 @@ static NSURL *wbListerParentURL(NSURL *url) {
         return [a[@"name"] localizedStandardCompare:b[@"name"]];
     }];
 }
+// AppKit can leave the clip at y=0 underneath the floating column header
+// even though its real top is negative. Use its own constraints to find it.
+static CGFloat wbListClipTop(NSClipView *clip) {
+    NSRect probe=clip.bounds;
+    probe.origin.y=NSMinY(clip.documentRect)-NSHeight(probe);
+    return NSMinY([clip constrainBoundsRect:probe]);
+}
 -(void)replaceRowsPreservingContext:(NSArray<NSDictionary *> *)rows {
     NSClipView *clip=self.table.enclosingScrollView.contentView;
-    NSPoint pos=clip.bounds.origin; NSInteger oldTop=[self.table rowAtPoint:pos];
+    NSPoint pos=clip.bounds.origin;
+    // At the start of the list, keep the viewport at the start, not on the
+    // old first item: an inserted folder may now sort ahead of that item.
+    CGFloat firstY=self.items.count?NSMinY([self.table rectOfRow:0]):wbListClipTop(clip);
+    BOOL stickToTop=pos.y<=MAX(wbListClipTop(clip),firstY)+.5;
+    NSInteger oldTop=stickToTop?-1:[self.table rowAtPoint:pos];
     NSURL *top=oldTop>=0 && oldTop<(NSInteger)self.items.count?self.items[oldTop][@"url"]:nil;
     CGFloat offset=oldTop>=0?pos.y-NSMinY([self.table rectOfRow:oldTop]):0;
     NSMutableSet *selected=[NSMutableSet set];
@@ -2948,7 +2960,8 @@ static NSURL *wbListerParentURL(NSURL *url) {
         NSUInteger index=MIN((NSUInteger)oldTop,rows.count-1);
         newTop=(NSInteger)index;
     }
-    if(newTop>=0)pos.y=NSMinY([self.table rectOfRow:newTop])+offset;
+    if(stickToTop)pos.y=wbListClipTop(clip);
+    else if(newTop>=0)pos.y=NSMinY([self.table rectOfRow:newTop])+offset;
     NSRect wanted=clip.bounds; wanted.origin=pos;
     [clip scrollToPoint:[clip constrainBoundsRect:wanted].origin]; [self.table.enclosingScrollView reflectScrolledClipView:clip];
     [self updateControls]; [self updateFileSummary]; [self visibleRowsChanged:nil];
@@ -3048,7 +3061,8 @@ static NSURL *wbListerParentURL(NSURL *url) {
     if(!keep){
         self.items=[self orderedListingRows:cached?:@[]]; [self summarizeItemKinds]; [self.table deselectAll:nil]; [self.table reloadData];
         NSClipView *clip=self.table.enclosingScrollView.contentView;
-        [clip scrollToPoint:NSZeroPoint]; [self.table.enclosingScrollView reflectScrolledClipView:clip];
+        [clip scrollToPoint:NSMakePoint(0,wbListClipTop(clip))];
+        [self.table.enclosingScrollView reflectScrolledClipView:clip];
         self.listLoaded=cached!=nil;
         if(pending && cached){
             [self restoreVisit:pending];
