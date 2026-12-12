@@ -42,6 +42,7 @@
     tree.visible=!tree.visible;
     tree.scroll.hidden=self.folderTreeDivider.hidden=!tree.visible;
     self.folderTreeButton.state=tree.visible?NSControlStateValueOn:NSControlStateValueOff;
+    self.folderTreeButton.contentTintColor=tree.visible?[NSColor colorWithWhite:.76 alpha:1]:NSColor.whiteColor;
     if(tree.visible){
         tree.wantedURL=self.directory;
         [tree reloadVolumes];

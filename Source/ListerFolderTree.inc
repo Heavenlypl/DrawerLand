@@ -82,6 +82,7 @@ static NSURL *wbFolderTreeNetworkURL(void) {
     self.scroll=[[NSScrollView alloc] initWithFrame:NSZeroRect];
     self.scroll.hasVerticalScroller=YES; self.scroll.autohidesScrollers=YES; self.scroll.borderType=NSBezelBorder;
     self.outline=[[WBFolderTreeOutline alloc] initWithFrame:self.scroll.contentView.bounds];
+    self.scroll.backgroundColor=self.outline.backgroundColor=wbThemeColor(WBThemePath);
     NSTableColumn *column=[[NSTableColumn alloc] initWithIdentifier:@"folder"];
     column.minWidth=1; column.resizingMask=NSTableColumnAutoresizingMask;
     [self.outline addTableColumn:column]; self.outline.outlineTableColumn=column;
@@ -147,7 +148,7 @@ static NSURL *wbFolderTreeNetworkURL(void) {
         view=[[NSTableCellView alloc] initWithFrame:NSMakeRect(0,0,NSWidth(outline.bounds),22)];
         view.identifier=@"tree.cell";
         NSImageView *image=[[NSImageView alloc] initWithFrame:NSMakeRect(1,3,16,16)];
-        image.imageScaling=NSImageScaleProportionallyDown; image.contentTintColor=NSColor.secondaryLabelColor;
+        image.imageScaling=NSImageScaleProportionallyDown; image.contentTintColor=wbThemeColor(WBThemeMetadata);
         NSTextField *caption=[NSTextField labelWithString:@""];
         caption.frame=NSMakeRect(21,2,MAX(1,NSWidth(view.bounds)-23),17);
         caption.lineBreakMode=NSLineBreakByTruncatingMiddle;
@@ -157,7 +158,7 @@ static NSURL *wbFolderTreeNetworkURL(void) {
     }
     view.imageView.image=node.symbol?[NSImage imageWithSystemSymbolName:node.symbol accessibilityDescription:nil]:nil;
     view.textField.stringValue=node.caption;
-    view.textField.textColor=node.url?NSColor.labelColor:NSColor.secondaryLabelColor;
+    view.textField.textColor=wbThemeColor(node.url?WBThemeInk:WBThemeMetadata);
     view.textField.font=[NSFont systemFontOfSize:12 weight:node.folder?NSFontWeightRegular:NSFontWeightSemibold];
     view.toolTip=node.url.isFileURL?node.url.path:node.caption;
     return view;

@@ -30,7 +30,7 @@ static NSString *DL(NSString *key) {
 }
 static NSArray *DLFormatTokens(NSString *s) {
     static NSRegularExpression *pattern;
-    static dispatch_once_t once;dispatch_once(&once,^{pattern=[NSRegularExpression regularExpressionWithPattern:@"%(%|@|lu|ld)" options:0 error:NULL];});
+    static dispatch_once_t once;dispatch_once(&once,^{pattern=[NSRegularExpression regularExpressionWithPattern:@"%(%|@|lu|ld|d)" options:0 error:NULL];});
     NSMutableArray *tokens=[NSMutableArray array];
     NSUInteger at=0;
     while(at<s.length) {

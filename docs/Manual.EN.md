@@ -1,10 +1,16 @@
-# DrawerLand: User Guide 1.1.0
+# DrawerLand: User Guide 1.1.1
 
 **This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
 
 **A tip before you start: give this guide to your favourite AI assistant.** Include your app version and say what you want to do. The guide will help it walk you through the right steps instead of guessing from the way Finder works.
 
-> **Important: run DrawerLand in a normal window, not in macOS full-screen mode.** You can enlarge the window to fill nearly the whole screen. In full-screen mode, macOS puts DrawerLand in a separate Space. Clicking its desktop then won't cover windows on your usual desktop. Exit full-screen mode to get that behaviour back.
+## Fill Display versus Full Screen
+
+- **View → Fill Display** is the default. DrawerLand fills the available display area without leaving the current macOS desktop. You can still bring other apps forward and click an empty part of the DrawerLand desktop to get back to your files.
+- **View → Full Screen** (`⌃⌘F`) is the macOS mode. DrawerLand moves to a separate Space. Clicking its desktop doesn't cover windows in your previous Space. Press `⌃⌘F` again to exit.
+- **Regular window:** turn off **Fill Display**, then resize or move the main window. DrawerLand remembers the mode, size, and position when you quit. **View → Show Close and Minimize Buttons** controls those buttons independently, on the main window only.
+
+Set up DrawerLand the way you like. Use a large screen for several listers, or put two listers side by side in a smaller window.
 
 
 ## Quick links
@@ -23,9 +29,9 @@ Back up important data before using the app. Try copying, moving, and permanentl
 - **Hardware:** Apple Silicon Mac (M1 or later). The current package does not run on Intel Macs.
 - **System:** macOS 13 Ventura or later. No Xcode, Rosetta, or extra libraries required. Finder stays in place.
 
-Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenlypl/DrawerLand/releases). Open the disk image, drag DrawerLand onto the **Applications** shortcut, eject the disk image, and open DrawerLand from **Applications**.
+Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenlypl/DrawerLand/releases). Open the image, drag **DrawerLand.app** to **Applications**, eject the image, and open the app from Applications.
 
-**On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you verified that the DMG came from our GitHub releases, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
+**On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you verified that the package came from a trusted source, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
 ## The Dock icon bounces, but no window opens
 
@@ -41,13 +47,13 @@ Download the DMG from [DrawerLand releases on GitHub](https://github.com/Heavenl
 4. Note any Terminal output. If there is none, note whether DrawerLand disappears from the Dock or keeps running without a window. If it quits, look for a DrawerLand crash report from the same time in the macOS **Console** app.
 5. When reporting the problem on [GitHub Issues](https://github.com/Heavenlypl/DrawerLand/issues), include your Mac model, macOS and DrawerLand versions, and the exact message or relevant part of the report. Remove personal data such as usernames and private paths before posting.
 
-## What’s new in 1.1.0
+## Key features
 
 ### Windows and navigation
 - **⌘3** opens three new joined listers side by side: Source on the left, Targets in the middle and on the right. You can resize them as a group, but X closes only the clicked lister. Existing windows stay where they are.
 - **Clone** in the title bar: left-click to open the same folder, right-click to open its parent. The original remains Source and the new lister becomes Target. Copying into the same folder is blocked.
 - Toggle the **folder tree** independently in each lister using the button next to X. Drag the divider to adjust its width. **Computer** contains drives, mounted shares and **Network**. Only the path to the open folder expands initially. Other branches load when you expand them.
-- **Computer → Network** starts discovery of SMB servers advertised over Bonjour on demand. Selecting one hands share selection and login to Finder. If a server is not listed, enter its SMB address or use `⌘K` in Finder.
+- **Computer → Network** starts discovery of SMB servers advertised over Bonjour on demand. Selecting one hands share selection and login to Finder. If a server is not listed, enter its SMB address in DrawerLand’s dialog (`⌘K`).
 
 ### Queues, conflicts, and copy recovery
 
@@ -93,7 +99,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.1.0**. It uses English labels and gives the Polish labels for key controls where useful. DrawerLand starts in English. If you choose Polish in Settings, the window title reads **Szuflandia**.
+This guide covers **DrawerLand 1.1.1**. When you select Polish, the window title reads **Szuflandia**.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -130,7 +136,7 @@ Right-click a running app for three handy commands:
 - **Quit App**: ask the app to quit normally. It may still ask you to save your work.
 - **Force Quit…**: use this if the app stops responding. You'll be asked to confirm because unsaved changes can be lost.
 
-**View → Floating App Bar** undocks the right sidebar so you can still reach it above the windows you bring forward. When the bar is docked, bringing some apps forward can send previously raised windows behind the DrawerLand desktop. If you want several windows in front on the same desktop, turn on the floating bar and bring those apps forward from it, one by one. Windows you've already raised stay in front. You can still use the macOS Dock independently.
+**Auto-hide** is at the top of the right bar. With it on, listers can use the space along the right edge. Moving the pointer to that edge reveals the bar over the lister without moving or resizing it. **Bar Above Windows** controls the floating bar; turn it off to keep the bar inside the main window.
 
 Next to the right sidebar you'll find system information such as CPU load, available memory, and free disk space. Below the drives, **NETWORK** shows separate Wi-Fi and Ethernet blocks with status, IP and link speed. CPU or SoC temperature appears if your Mac provides a reading. Otherwise DrawerLand shows the thermal state.
 
@@ -203,7 +209,7 @@ In **Settings → Sort order**, choose **Folders first** or **Files and folders 
 
 When you open a large folder, DrawerLand can show the filenames before it has gathered all the details. Returning to a known folder uses the last available listing while DrawerLand checks for changes in the background. Folder sizes can take a little longer to appear. A cached listing doesn't mean a disconnected share is still available. To check for changes right away, choose **Refresh** or press `⌘R`.
 
-**Connect to Server…** (`⌘K`) uses macOS. You can also connect in Finder and then return to DrawerLand. After mounting a share, such as SMB, you'll find it under **Network Shares** and among the drive shortcuts in the lister. If all drive icons don’t fit, use the arrow to open the remaining shortcuts. If `⌘K` doesn't open the dialog from DrawerLand, connect in Finder or allow the app to do it in **System Settings → Privacy & Security → Accessibility**.
+**Actions → Connect to Server…** (`⌘K`) opens DrawerLand’s own dialog. Edit the SMB address directly. **+** adds it to favourites; **−** removes only the saved entry. The address stays in the field after a failed connection. macOS handles authentication and mounting; DrawerLand opens the mounted share in a lister.
 
 **Disks and shares:** the system disk is separate from other physical disks. Below the physical disks is a separate **Shares** section. All disk bars are the same length.
 
@@ -211,9 +217,19 @@ When you open a large folder, DrawerLand can show the filenames before it has ga
 
 The **Network** panel with Speedtest sits just below the last disk or share row. It shows the Wi‑Fi and Ethernet status, IP address and active link rate when macOS reports it. **Speedtest** separately measures latency, download and upload to a LibreSpeed server you choose. Pick a server from the list, or choose **Custom Server** to enter a backend URL and select LAN or Internet. Press **Start** after choosing; the operator of a public server can see your IP address. You can cancel the test. Viewing network status never runs a test.
 
+## Appearance and layouts
+
+**View → Theme** applies and remembers Classic (system), Light, Graphite, Amiga, or Custom instantly. Under **Settings → Appearance**, edit custom colours, select wallpaper, and adjust **Wallpaper opacity**. You see the effect as you drag: 0% shows the theme colour alone; 100% shows the image at full opacity. **Save** keeps the value; **Cancel** restores the previous one. Your macOS wallpaper is unaffected. Use **View → System** to show or hide drive and CPU information and place it on the left or right, independently of the shortcut reference.
+
+The starter layout opens Applications in icon view with Documents joined below it, Desktop with its folder tree open, and iCloud Drive if available. Saving your first layout turns off **Show the Starter Layout**; you can turn it back on in Settings. A saved session takes priority if session restore is on. Saved layouts and sessions remember joined listers, view modes, and folder tree settings.
+
+Click a path segment to open its folder. Click the blank space on the right to select the full path: `⌘C` copies it, `⌘V` replaces it, Return opens it, and Escape brings back the path buttons.
+
 ## Settings: hover labels, language, and translations
 
-In **Settings**, choose a light, dark or system appearance. You can also change the hover delay for opening folders and network shares during a drag (0.5 s by default). This delay does not affect **Back**, **Up**, or dropping a file on **Delete**.
+Resize the **Settings** window if you need more space. Type the number of visible drawers and layouts into two stacked number fields. **Appearance** is lower down, beside the **Appearance and color settings** description.
+
+In **Settings**, you can change the drag-hover delay for opening folders (0.5 s by default).
 
 Tooltips appear immediately below the pointer, with larger text and a high-contrast background. A tooltip stays inside the lister if it fits below the pointer. The **Delete** tooltip has two lines: **LMB – move to Trash** and **RMB – delete permanently**. LMB means left mouse button; RMB means right. In **Settings**, you can toggle lister button and drive tooltips separately. Both are on by default. These settings do not affect the right-hand bar of running apps.
 
@@ -228,4 +244,4 @@ In **Settings**, select **English** or **Polski**, save, and reopen the app. To 
 
 Choose **DrawerLand → Check for Updates…** to check the public **DrawerLand** release on GitHub manually. The app does not download or install anything automatically.
 
-[See what changed in 1.1.0 (English and Polish).](../CHANGELOG.md)
+[Changes in 1.1.1 (Polish and English).](../CHANGELOG.md)

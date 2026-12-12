@@ -43,7 +43,7 @@
         [self.table.enclosingScrollView.contentView scrollToPoint:NSZeroPoint];
     }
     self.caption.stringValue=DL(@"net.network");
-    self.pathView.stringValue=@"";
+    [self resetPathPresentation];
     self.pathView.placeholderString=DL(@"smb.address_hint");
     self.pathView.toolTip=DL(@"smb.address_hint");
     if(!self.smoke){

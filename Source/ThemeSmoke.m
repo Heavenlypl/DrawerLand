@@ -45,10 +45,11 @@ int main(void) {
         CHECK(sameColor(lister.layer.backgroundColor,wbThemeColor(WBThemeChrome),dark));
         CHECK(sameColor(lister.layer.borderColor,wbThemeColor(WBThemeBorder),dark));
         CHECK(sameColor(desktop.floatingDock.contentView.layer.backgroundColor,wbThemeColor(WBThemeRail),dark));
-        [desktop showSettings:nil];
-        CHECK([desktop.themePicker.selectedItem.representedObject isEqual:@"dark"]);
-        CHECK(([[desktop.themePicker.itemArray valueForKey:@"representedObject"] isEqual:@[@"system",@"light",@"dark"]]));
-        [desktop.window endSheet:desktop.settingsPanel returnCode:NSModalResponseCancel];
+        NSMenu *view=[[NSMenu alloc] initWithTitle:@"View"];
+        [desktop addThemeMenu111:view];
+        CHECK([desktop.themeMenu.itemArray[2].representedObject isEqual:@"dark"]);
+        CHECK(desktop.themeMenu.itemArray[2].state==NSControlStateValueOn);
+        CHECK(([[desktop.themeMenu.itemArray valueForKey:@"representedObject"] isEqual:@[@"system",@"light",@"dark",@"amiga",@"custom"]]));
         [defaults setVolatileDomain:@{wbThemeDefaultKey:@"light"} forName:NSArgumentDomain];
         wbThemeApplyChoice(defaults); spin();
         CHECK([NSApp.appearance.name isEqual:light.name]);

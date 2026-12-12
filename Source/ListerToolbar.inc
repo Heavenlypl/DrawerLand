@@ -32,6 +32,7 @@ static BOOL wbListerHintsEnabled(NSUserDefaults *defaults,NSString *key) {
         [self addTrackingArea:self.hoverArea];
     }
 }
+-(void)resetCursorRects { [super resetCursorRects]; if(self.enabled)[self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor]; }
 -(void)mouseEntered:(NSEvent *)event {
     [self clearHover];
     if(!self.hoverTitle.length || !self.superview ||
@@ -66,7 +67,7 @@ static BOOL wbListerHintsEnabled(NSUserDefaults *defaults,NSString *key) {
     WBToolbarHintLabel *hint=[[WBToolbarHintLabel alloc] initWithFrame:frame];
     hint.stringValue=self.hoverTitle; hint.font=font; hint.textColor=NSColor.whiteColor;
     hint.bordered=NO; hint.editable=NO; hint.selectable=NO; hint.drawsBackground=NO;
-    hint.alignment=NSTextAlignmentCenter;
+    hint.alignment=lines.count>1?NSTextAlignmentLeft:NSTextAlignmentCenter;
     hint.cell.usesSingleLineMode=lines.count==1;
     hint.lineBreakMode=lines.count==1?NSLineBreakByTruncatingTail:NSLineBreakByWordWrapping;
     hint.maximumNumberOfLines=lines.count; hint.cell.truncatesLastVisibleLine=YES;

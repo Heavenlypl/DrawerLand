@@ -2,6 +2,7 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import "LocaleEngine.h"
 
 // Native controls keep AppKit's appearance. These roles cover only colors
 // drawn by DrawerLand itself, including CALayers whose CGColor cannot adapt.
@@ -53,7 +54,7 @@ typedef NS_ENUM(NSUInteger, WBThemeRole) {
     WBThemeCount
 };
 
-static NSColor *wbThemeColor(WBThemeRole role) {
+static NSColor *wbThemeBaseColor(WBThemeRole role,BOOL dark) {
     static const unsigned char colors[WBThemeCount][6]={
         [WBThemeDesktop]={194,199,207,24,28,37},
         [WBThemeChrome]={230,232,236,36,43,54},
@@ -100,14 +101,130 @@ static NSColor *wbThemeColor(WBThemeRole role) {
         [WBThemeChartThermal]={209,143,33,235,172,80},
         [WBThemeChartDivider]={112,122,140,106,123,146},
     };
+    const unsigned char *c=colors[role]+(dark?3:0);
+    return [NSColor colorWithSRGBRed:c[0]/255.0 green:c[1]/255.0 blue:c[2]/255.0 alpha:1];
+}
+
+static NSString *const wbThemeDefaultKey=@"AppTheme";
+static NSString *const wbColorKey=@"DrawerLandColors111";
+static NSString *wbThemeCurrentChoice;
+static NSDictionary *wbThemeCurrentColors;
+
+static NSColor *wbThemeResolvedListerPaper111(NSView *view);
+
+static NSColor *wbThemeHex(uint32_t rgb) {
+    return [NSColor colorWithSRGBRed:((rgb>>16)&255)/255.0
+        green:((rgb>>8)&255)/255.0 blue:(rgb&255)/255.0 alpha:1];
+}
+static NSArray *wbThemeRGBComponents(NSColor *color) {
+    NSColor *c=[color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if(!c)return nil;
+    return @[@(c.redComponent),@(c.greenComponent),@(c.blueComponent)];
+}
+static NSColor *wbThemeColorFromRGB(id value) {
+    if(![value isKindOfClass:NSArray.class]||[value count]!=3)return nil;
+    for(id n in value)if(![n isKindOfClass:NSNumber.class]||!isfinite([n doubleValue])||
+        [n doubleValue]<0||[n doubleValue]>1)return nil;
+    return [NSColor colorWithSRGBRed:[value[0] doubleValue]
+        green:[value[1] doubleValue] blue:[value[2] doubleValue] alpha:1];
+}
+static double wbThemeChannel(double n){
+    return n<=.04045?n/12.92:pow((n+.055)/1.055,2.4);
+}
+static double wbThemeLuma(NSColor *color) {
+    NSColor *c=[color colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    if(!c)return 0;
+    return .2126*wbThemeChannel(c.redComponent)+.7152*wbThemeChannel(c.greenComponent)+.0722*wbThemeChannel(c.blueComponent);
+}
+static NSColor *wbThemeReadable(NSColor *desired,NSColor *background) {
+    if(!background)return desired;
+    double L=wbThemeLuma(background), T=wbThemeLuma(desired);
+    if((MAX(L,T)+.05)/(MIN(L,T)+.05)>=4.5)return desired;
+    return L>.179?NSColor.blackColor:NSColor.whiteColor;
+}
+
+static NSColor *wbThemePresetColor(WBThemeRole role,NSString *choice) {
+    if([choice isEqualToString:@"light"]){
+        switch(role){
+            case WBThemeDesktop:return wbThemeHex(0xe4e8ec);
+            case WBThemeRail:return wbThemeHex(0xdde5ee);
+            case WBThemeChrome:return wbThemeHex(0xf1f3f6);
+            case WBThemePath:return wbThemeHex(0xfcfdff);
+            default:return nil;
+        }
+    }
+    if([choice isEqualToString:@"dark"]){
+        switch(role){
+            case WBThemeDesktop:return wbThemeHex(0x282a2d);
+            case WBThemeRail:return wbThemeHex(0x313439);
+            case WBThemeRailSlot:return wbThemeHex(0x3a3d42);
+            case WBThemeRailHover:return wbThemeHex(0x50535a);
+            case WBThemeChrome:return wbThemeHex(0x33363a);
+            case WBThemePath:return wbThemeHex(0x242629);
+            case WBThemeTitle:return wbThemeHex(0x3b4149);
+            case WBThemeInactiveTitle:return wbThemeHex(0x45484e);
+            default:return nil;
+        }
+    }
+    if([choice isEqualToString:@"amiga"]){
+        switch(role){
+            case WBThemeDesktop:return wbThemeHex(0x183f85);
+            case WBThemeRail:return wbThemeHex(0x254d98);
+            case WBThemeRailSlot:return wbThemeHex(0x305b9d);
+            case WBThemeRailHover:return wbThemeHex(0x3b65a8);
+            case WBThemeChrome:return wbThemeHex(0x233d67);
+            case WBThemePath:return wbThemeHex(0x152b50);
+            case WBThemeTitle:return wbThemeHex(0x253d6c);
+            case WBThemeInactiveTitle:return wbThemeHex(0x415986);
+            case WBThemeSourceRole:return wbThemeHex(0xffcd6c);
+            case WBThemeAccent:return wbThemeHex(0xffcd6c);
+            case WBThemeSelection:return wbThemeHex(0x31598e);
+            default:return nil;
+        }
+    }
+    return nil;
+}
+
+static NSColor *wbThemeCustomizedColor(WBThemeRole role,BOOL dark) {
+    NSDictionary *conf=wbThemeCurrentColors;
+    NSColor *ink=wbThemeColorFromRGB(conf[@"ink"])?:wbThemeBaseColor(WBThemeInk,dark);
+    NSColor *desktop=wbThemeColorFromRGB(conf[@"desktop"])?:wbThemeBaseColor(WBThemeDesktop,dark);
+    NSColor *rail=wbThemeColorFromRGB(conf[@"rail"])?:wbThemeBaseColor(WBThemeRail,dark);
+    NSColor *lister=wbThemeColorFromRGB(conf[@"lister"])?:wbThemeBaseColor(WBThemeChrome,dark);
+    NSColor *selection=wbThemeColorFromRGB(conf[@"selection"])?:wbThemeBaseColor(WBThemeSelection,dark);
+    NSColor *text=wbThemeReadable(ink,lister);
+    if(wbThemeReadable(text,selection)!=text){
+        for(int i=1;i<=5;i++){
+            NSColor *candidate=[selection blendedColorWithFraction:i*.17 ofColor:lister];
+            if(wbThemeReadable(text,candidate)==text){selection=candidate;break;}
+            if(i==5)selection=lister;
+        }
+    }
+    switch(role){
+        case WBThemeDesktop:return desktop;
+        case WBThemeRail:return rail;
+        case WBThemeRailSlot:return [rail blendedColorWithFraction:.10 ofColor:wbThemeReadable(ink,rail)];
+        case WBThemeRailHover:return [rail blendedColorWithFraction:.23 ofColor:wbThemeReadable(ink,rail)];
+        case WBThemeChrome:case WBThemePath:return lister;
+        case WBThemeInk:case WBThemeMetadata:return text;
+        case WBThemeSidebarHeading:case WBThemeChartInk:return wbThemeReadable(ink,desktop);
+        case WBThemeAccent:return wbThemeReadable(wbThemeBaseColor(WBThemeAccent,dark),desktop);
+        case WBThemeSelection:return selection;
+        case WBThemeSelectionInactive:return [selection blendedColorWithFraction:.45 ofColor:lister];
+        default:return nil;
+    }
+}
+
+static NSColor *wbThemeColor(WBThemeRole role) {
     static NSArray<NSColor *> *cache; static dispatch_once_t once;
     dispatch_once(&once,^{
         NSMutableArray<NSColor *> *result=[NSMutableArray arrayWithCapacity:WBThemeCount];
         for(NSUInteger i=0;i<WBThemeCount;i++){
             [result addObject:[NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance){
                 BOOL dark=[[appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua,NSAppearanceNameDarkAqua]] isEqualToString:NSAppearanceNameDarkAqua];
-                const unsigned char *c=colors[i]+(dark?3:0);
-                return [NSColor colorWithSRGBRed:c[0]/255.0 green:c[1]/255.0 blue:c[2]/255.0 alpha:1];
+                NSColor *override=[wbThemeCurrentChoice isEqualToString:@"custom"]?
+                    wbThemeCustomizedColor(i,dark):wbThemePresetColor(i,wbThemeCurrentChoice);
+                return override?:wbThemeBaseColor(i,dark);
             }]];
         }
         cache=[result copy];
@@ -115,16 +232,40 @@ static NSColor *wbThemeColor(WBThemeRole role) {
     return cache[role];
 }
 
-static NSString *const wbThemeDefaultKey=@"AppTheme";
+static NSColor *wbThemeResolvedListerPaper111(NSView *view) {
+    __block NSColor *paper=nil;
+    [view.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        paper=[wbThemeColor(WBThemePath) colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    }];
+    return paper?:wbThemeColor(WBThemePath);
+}
+
+static BOOL wbThemeChoiceValid(NSString *value) {
+    return value && [@[@"system",@"light",@"dark",@"amiga",@"custom"] containsObject:value];
+}
 static NSString *wbThemeChoice(NSUserDefaults *defaults) {
     NSString *value=[defaults stringForKey:wbThemeDefaultKey];
-    return ([value isEqualToString:@"light"] || [value isEqualToString:@"dark"])?value:@"system";
+    return wbThemeChoiceValid(value)?value:@"system";
+}
+static void wbThemeActivate(NSString *value,NSDictionary *colors) {
+    wbThemeCurrentChoice=[wbThemeChoiceValid(value)?value:@"system" copy];
+    wbThemeCurrentColors=[colors copy]?:@{};
+    NSAppearanceName selected=([value isEqualToString:@"dark"]||[value isEqualToString:@"amiga"])?NSAppearanceNameDarkAqua:
+        [value isEqualToString:@"light"]?NSAppearanceNameAqua:nil;
+    if([value isEqualToString:@"custom"]){
+        NSColor *chrome=wbThemeColorFromRGB(colors[@"lister"]);
+        selected=chrome && wbThemeLuma(chrome)<.179?NSAppearanceNameDarkAqua:NSAppearanceNameAqua;
+    }
+    NSApp.appearance=selected?[NSAppearance appearanceNamed:selected]:nil;
 }
 static void wbThemeApplyChoice(NSUserDefaults *defaults) {
-    NSString *value=wbThemeChoice(defaults);
-    NSAppearanceName selected=[value isEqualToString:@"dark"]?NSAppearanceNameDarkAqua:
-        [value isEqualToString:@"light"]?NSAppearanceNameAqua:nil;
-    NSApp.appearance=selected?[NSAppearance appearanceNamed:selected]:nil;
+    wbThemeActivate(wbThemeChoice(defaults),[defaults dictionaryForKey:wbColorKey]);
+}
+static NSArray<NSArray<NSString *> *> *wbThemeLabels(void) {
+    BOOL pl=[DLActiveID isEqualToString:@"pl"];
+    return @[@[@"system",pl?@"Klasyczny (systemowy)":@"Classic (system)"],
+             @[@"light",pl?@"Jasny":@"Light"],@[@"dark",pl?@"Grafitowy":@"Graphite"],
+             @[@"amiga",@"Amiga"],@[@"custom",pl?@"Własny":@"Custom"]];
 }
 
 static char wbThemeBackgroundKey, wbThemeBorderKey, wbThemeQueuedKey;

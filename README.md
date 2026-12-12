@@ -4,7 +4,7 @@
 
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
 
-**New in 1.1.0:** Three joined listers, an optional folder tree, and layout presets; filename patterns and a keyboard cheat sheet; a copy queue with per-file retry or skip and a report you can copy. See the [complete changes](CHANGELOG.md). Install by dragging the app to Applications; see the [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch) if macOS requires an exception.
+**New in 1.1.1:** set up DrawerLand the way you like. Fill the display on the current desktop, or use a regular window with two listers. Saved layouts remember each lister’s view. Switch themes in **View**, adjust wallpaper opacity live, and use the space beneath the auto-hiding app bar. See the [complete changes](CHANGELOG.md) and [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch).
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
@@ -36,7 +36,7 @@ I recommend turning the websites you use every day into separate apps. In Safari
 
 DrawerLand takes a change of habit and an open mind. If it feels unfamiliar, try a few different lister layouts and see what works for you. Start with the fast filename search in the current folder: type “April” to highlight “Notes – April.pdf”, then press **Tab** to cycle through matches without leaving the folder. Try it next to Finder and see which one lets you get on with your work.
 
-If something gets in your way, or you have an idea that would save a few clicks, [tell me on GitHub](https://github.com/Heavenlypl/DrawerLand/issues/new). I’m happy to add things that make work easier. Animations, shadows and wallpaper settings aren’t in that queue. ;-) I hope you find a way of working with DrawerLand that feels like yours.
+If something gets in your way, or you have an idea that would save a few clicks, [tell me on GitHub](https://github.com/Heavenlypl/DrawerLand/issues/new). I’m happy to add things that make work easier. I hope you find a way of working with DrawerLand that feels like yours.
 
 ### Make DrawerLand speak your language
 
@@ -54,7 +54,7 @@ These screenshots are from an earlier build, when the app was still called Workb
 
 ## Polski
 
-**Nowości w 1.1.0:** trzy sklejone listery, opcjonalne drzewo folderów, zapisywanie układów, wyszukiwanie po wzorcu i ściągawka skrótów. Przy kopiowaniu możesz skolejkować zadania, ponowić lub pominąć pojedynczy plik i skopiować raport. Zobacz [pełną listę zmian](CHANGELOG.md). Przeciągnij aplikację do Aplikacji; jeśli macOS potrzebuje wyjątku, zajrzyj do [instrukcji pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
+**Nowości w 1.1.1:** ustaw DrawerLand po swojemu. Wypełnij ekran bez przechodzenia na osobne biurko albo ustaw dwa listery w mniejszym oknie. Układy pamiętają widok każdego listera. Motyw zmienisz z menu **Widok**, krycie tapety na żywo, a listę plików możesz rozciągnąć pod autoukrywany pasek aplikacji. Zobacz [pełną listę zmian](CHANGELOG.md) i [instrukcję pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
 
 DrawerLand to inne spojrzenie na macOS i jego Findera. Powstał po to, żeby szybciej pracować z plikami i wygodniej korzystać z Maca. Może i tracimy trochę efektownych okienek i animacji, ale zyskujemy szybkość i ergonomię. A to w codziennej pracy często ważniejsze. Filozofia tego pulpitu i menedżera plików jest inna niż ta, do której przyzwyczaił Cię macOS. Może Ci się spodoba.
 
@@ -80,7 +80,7 @@ Polecam ten sposób pracy. W Safari na macOS Sonoma 14 lub nowszym otwórz stron
 
 DrawerLand wymaga otwartego podejścia. Nie zrażaj się, jeśli na początku odruchowo szukasz rzeczy tam, gdzie miał je Finder. Poeksperymentuj z układem listerów i znajdź swój sposób pracy. Na początek wypróbuj szybkie wyszukiwanie w folderze: wpisz „kwiecień”, a DrawerLand podświetli również „Notatki – kwiecień.pdf”. **Tabem** przechodzisz po trafieniach, bez opuszczania folderu. Sprawdź obok Findera, w którym szybciej dojdziesz do pliku.
 
-Jeśli coś utrudnia Ci pracę albo masz pomysł, jak oszczędzić kilka kliknięć, [opisz to na GitHubie](https://github.com/Heavenlypl/DrawerLand/issues/new). Chętnie dodam rzeczy, które naprawdę poprawiają wygodę pracy. Animacje, cienie i tapety nie stoją w tej kolejce. ;-) Życzę każdemu, żeby znalazł w DrawerLand swój sposób pracy.
+Jeśli coś utrudnia Ci pracę albo masz pomysł, jak oszczędzić kilka kliknięć, [opisz to na GitHubie](https://github.com/Heavenlypl/DrawerLand/issues/new). Chętnie dodam rzeczy, które naprawdę poprawiają wygodę pracy. Życzę każdemu, żeby znalazł w DrawerLand swój sposób pracy.
 
 ### DrawerLand w Twoim języku
 

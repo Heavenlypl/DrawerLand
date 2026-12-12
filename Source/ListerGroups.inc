@@ -1,22 +1,30 @@
 typedef void (^WBGroupResize)(NSUInteger edges, CGFloat dx, CGFloat dy);
 
-static BOOL wbGroupTouching(DrawerPane *a, DrawerPane *b) {
-    if(!a || !b || a==b || !a.superview || a.superview!=b.superview || a.hidden || b.hidden || a.zoomed || b.zoomed)return NO;
-    NSRect x=a.frame,y=b.frame;
+static BOOL wbGroupFramesTouch(NSRect x, NSRect y) {
     CGFloat ox=MIN(NSMaxX(x),NSMaxX(y))-MAX(NSMinX(x),NSMinX(y)),
             oy=MIN(NSMaxY(x),NSMaxY(y))-MAX(NSMinY(x),NSMinY(y));
     return (oy>=20 && (fabs(NSMaxX(x)-NSMinX(y))<.8 || fabs(NSMaxX(y)-NSMinX(x))<.8)) ||
            (ox>=20 && (fabs(NSMaxY(x)-NSMinY(y))<.8 || fabs(NSMaxY(y)-NSMinY(x))<.8));
 }
+static BOOL wbGroupTouching(DrawerPane *a, DrawerPane *b) {
+    if(!a || !b || a==b || !a.superview || a.superview!=b.superview || a.hidden || b.hidden || a.zoomed || b.zoomed)return NO;
+    return wbGroupFramesTouch(a.frame,b.frame);
+}
+static BOOL wbGroupSnapshotTouching(DrawerPane *a,DrawerPane *b) {
+    if(!a || !b || a==b || !a.superview || a.superview!=b.superview || a.hidden || b.hidden)return NO;
+    return wbGroupFramesTouch(a.zoomed?a.savedFrame:a.frame,b.zoomed?b.savedFrame:b.frame);
+}
 static void wbGroupUnlink(DrawerPane *a) {
     for(DrawerPane *peer in a.groupLinks.allObjects)[peer.groupLinks removeObject:a];
     [a.groupLinks removeAllObjects];
 }
-static void wbGroupLink(DrawerPane *a,DrawerPane *b) {
-    if(!wbGroupTouching(a,b))return;
+static void wbGroupRecordLink(DrawerPane *a,DrawerPane *b) {
     if(!a.groupLinks)a.groupLinks=[NSHashTable weakObjectsHashTable];
     if(!b.groupLinks)b.groupLinks=[NSHashTable weakObjectsHashTable];
     [a.groupLinks addObject:b]; [b.groupLinks addObject:a];
+}
+static void wbGroupLink(DrawerPane *a,DrawerPane *b) {
+    if(wbGroupTouching(a,b))wbGroupRecordLink(a,b);
 }
 static void wbGroupFinishMove(DrawerPane *pane) {
     wbGroupUnlink(pane);
@@ -71,7 +79,7 @@ static WBGroupResize wbGroupStartResize(DrawerPane *pane) {
     NSMutableArray<NSValue *> *saved=[NSMutableArray arrayWithCapacity:panes.count];
     CGFloat floorY=dockTop; NSView *desktop=pane.superview; NSRect grab=pane.frame;
     for(DrawerPane *p in panes){[saved addObject:[NSValue valueWithRect:p.frame]];floorY=MAX(floorY,p.safeBottom);}
-    NSRect room=NSMakeRect(184,floorY,NSWidth(desktop.bounds)-dockReserve-184,NSHeight(desktop.bounds)-52-floorY);
+    NSRect room=NSMakeRect(184,floorY,NSWidth(desktop.bounds)-wbListerRightReserve(desktop)-184,NSHeight(desktop.bounds)-52-floorY);
     return ^(NSUInteger edges,CGFloat dx,CGFloat dy){
         for(DrawerPane *p in panes)if(p.superview!=desktop || p.zoomed)return;
         NSArray<NSValue *> *result=saved;

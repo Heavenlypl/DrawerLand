@@ -64,10 +64,8 @@
     [self addShortcutAction:@"duplicate" toMenu:edit];
     [self addShortcutAction:@"moveHere" toMenu:edit];
     [self addShortcutAction:@"targets" toMenu:edit];
-    [self addShortcutAction:@"downloads" toMenu:viewMenu];
     [self addShortcutAction:@"hidden" toMenu:viewMenu];
     [self addShortcutAction:@"mode" toMenu:viewMenu];
-    [self addShortcutAction:@"role" toMenu:viewMenu];
     NSMenuItem *entry=[viewMenu addItemWithTitle:DL(@"keys.cheat") action:NULL keyEquivalent:@""];
     entry.submenu=[[NSMenu alloc] initWithTitle:DL(@"keys.cheat")];
     NSArray *labels=@[@"keys.cheat_show",@"keys.cheat_left",@"keys.cheat_right"];
@@ -82,9 +80,12 @@
     BOOL right=[NSUserDefaults.standardUserDefaults boolForKey:@"WBKeyCheatRight"];
     CGFloat left=MAX(192,NSMaxX(self.sidebarScroll.frame)+11);
     CGFloat ceiling=NSHeight(self.desktop.bounds)-51, bottom=[self safeDesktopBottom]+5;
-    CGFloat end=NSWidth(self.desktop.bounds)-dockReserve-10;
+    CGFloat end=NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop)-10;
     WBStatusView *status=self.volumeStatus;
-    if(status)end=MIN(end,NSMinX(status.frame)+[status leftEdgeOfStatusContent]-12);
+    if(status && !status.hidden){
+        if([[self displayPreferences][@"systemLeft"] boolValue])left=MAX(left,NSMaxX(status.frame)+8);
+        else end=MIN(end,NSMinX(status.frame)+[status leftEdgeOfStatusContent]-12);
+    }
     CGFloat width=MIN(ceil(235*1.5),end-left),height=MIN(630,ceiling-bottom);
     self.shortcutCheat.hidden=(width<120 || height<64);
     if(self.shortcutCheat.hidden)return;

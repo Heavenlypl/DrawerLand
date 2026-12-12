@@ -1,10 +1,16 @@
-# DrawerLand: instrukcja obsługi 1.1.0
+# DrawerLand (Szuflandia): instrukcja obsługi 1.1.1
 
 **To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
 
 **Na początek: nakarm swojego ulubionego agenta AI tą instrukcją.** Daj mu ten plik, podaj wersję programu i napisz, co chcesz zrobić. Łatwiej będzie mu wyjaśnić konkretną czynność, zamiast zgadywać na podstawie tego, jak działa Finder.
 
-> **Ważne: otwieraj aplikację DrawerLand w zwykłym oknie, nie na pełnym ekranie macOS.** Możesz powiększyć okno, żeby zajmowało niemal cały ekran. Systemowy tryb pełnoekranowy przenosi jednak DrawerLand na osobne biurko (Space). Wtedy kliknięcie w jego pulpit nie przykryje okien otwartych na Twoim zwykłym biurku. Jeśli chcesz wrócić do tej funkcji, wyjdź z pełnego ekranu.
+## Wypełnij ekran a Pełny ekran
+
+- **Widok → Wypełnij ekran** to ustawienie domyślne. Szuflandia zajmuje dostępny obszar ekranu, ale zostaje na tym samym biurku macOS. Nadal możesz przywoływać inne aplikacje i kliknąć w wolne miejsce pulpitu Szuflandii, aby wrócić do plików.
+- **Widok → Pełny ekran** (`⌃⌘F`) to tryb macOS: Szuflandia przechodzi na osobne biurko (Space). Kliknięcie w jej pulpit nie przykryje okien z poprzedniego biurka. Ponownie użyj `⌃⌘F`, żeby wyjść.
+- **Zwykłe okno**: odznacz **Wypełnij ekran**, ustaw rozmiar i miejsce okna. Aplikacja pamięta tryb, rozmiar i położenie po zamknięciu. Osobny przełącznik **Widok → Pokaż przyciski zamykania i minimalizacji** dotyczy głównego okna, nie listerów.
+
+Każdy może ustawić Szuflandię po swojemu. Na dużym ekranie rozłóż kilka listerów. Jeśli wolisz klasycznego dwupanelowca, ustaw dwa listery obok siebie w mniejszym oknie.
 
 
 ## W skrócie
@@ -23,9 +29,9 @@ Przed pracą na ważnych danych zrób kopię zapasową. Kopiowanie, przenoszenie
 - **Sprzęt:** Mac z Apple Silicon (M1 lub nowszy). Gotowa paczka nie działa na Macach z Intelem.
 - **System:** macOS 13 Ventura lub nowszy. Nie potrzebujesz Xcode’a, Rosetty ani dodatkowych bibliotek. Finder zostaje na miejscu.
 
-Pobierz DMG z [wydań DrawerLand na GitHubie](https://github.com/Heavenlypl/DrawerLand/releases). Otwórz obraz, przeciągnij ikonę na skrót **Applications / Aplikacje**, wysuń obraz i uruchom DrawerLand z folderu **Aplikacje**.
+Pobierz DMG z [wydań DrawerLand na GitHubie](https://github.com/Heavenlypl/DrawerLand/releases). Otwórz obraz, przeciągnij **DrawerLand.app** do **Aplikacji**, wysuń obraz i uruchom program z Aplikacji.
 
-**Przy pierwszym uruchomieniu może być potrzebny wyjątek dla DrawerLand.** Paczka nie jest poświadczona przez Apple. Jeśli macOS zatrzyma otwieranie, a masz pewność, że DMG pochodzi z naszego GitHuba, spróbuj uruchomić aplikację raz, a następnie wejdź w **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to** i potwierdź. To wyjątek dla tej aplikacji; nie wyłączaj zabezpieczeń systemu. Nie omijaj ostrzeżenia, że aplikacja jest uszkodzona lub może wyrządzić szkodę. [Instrukcja Apple](https://support.apple.com/pl-pl/102445)
+**Przy pierwszym uruchomieniu może być potrzebny wyjątek dla DrawerLand.** Paczka nie jest poświadczona przez Apple. Jeśli macOS zatrzyma otwieranie, a masz pewność, że kopia pochodzi z zaufanego źródła, spróbuj uruchomić aplikację raz, a następnie wejdź w **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to** i potwierdź. To wyjątek dla tej aplikacji; nie wyłączaj zabezpieczeń systemu. Nie omijaj ostrzeżenia, że aplikacja jest uszkodzona lub może wyrządzić szkodę. [Instrukcja Apple](https://support.apple.com/pl-pl/102445)
 
 ## Ikona skacze w Docku, ale nie ma okna
 
@@ -41,13 +47,13 @@ Pobierz DMG z [wydań DrawerLand na GitHubie](https://github.com/Heavenlypl/Draw
 4. Zapisz komunikat Terminala. Jeśli nic nie wypisze, zanotuj, czy DrawerLand znika z Docka, czy zostaje uruchomiony bez okna. Jeśli aplikacja się zamyka, otwórz systemową **Konsolę** i poszukaj raportu awarii DrawerLand z tej samej godziny.
 5. Przy zgłoszeniu na [GitHub Issues](https://github.com/Heavenlypl/DrawerLand/issues) podaj model Maca, wersje macOS i DrawerLand oraz dokładny komunikat lub odpowiedni fragment raportu. Przed wklejeniem usuń dane prywatne, np. nazwy użytkowników i prywatne ścieżki.
 
-## Najważniejsze funkcje 1.1.0
+## Najważniejsze funkcje
 
 ### Okna i nawigacja
 - **⌘3** otwiera trzy nowe, sklejone listery obok siebie: lewe to Źródło, środkowe i prawe to Cele. Możesz zmieniać ich wspólny rozmiar, ale X zamyka tylko kliknięte okno. Dotychczasowe listery zostają na miejscu.
 - **Klon** w belce: lewy klik otwiera ten sam folder, prawy folder nadrzędny. Oryginał pozostaje Źródłem, klon jest Celem. Kopiowanie do tego samego katalogu jest blokowane.
 - **Drzewo folderów** włączasz osobno w każdym listerze przyciskiem obok X. Szerokość zmieniasz przeciągając separator. Pod **Komputerem** znajdziesz dyski, zamontowane udziały i **Sieć**. Przy otwarciu drzewa rozwija się tylko ścieżka do bieżącego katalogu. Zawartość innych gałęzi wczytuje się dopiero po ich rozwinięciu.
-- **Komputer → Sieć** szuka serwerów SMB, które ogłaszają się przez Bonjour, dopiero po otwarciu widoku. Wybór serwera oddaje wybór udziału i logowanie Finderowi. Jeżeli serwera nie ma na liście, możesz wpisać jego adres SMB albo użyć `⌘K` w Finderze.
+- **Komputer → Sieć** szuka serwerów SMB, które ogłaszają się przez Bonjour, dopiero po otwarciu widoku. Wybór serwera oddaje wybór udziału i logowanie Finderowi. Jeżeli serwera nie ma na liście, możesz wpisać jego adres SMB w oknie Szuflandii (`⌘K`).
 
 ### Kolejka, konflikty i odzyskiwanie kopii
 
@@ -93,7 +99,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.1.0**. Nazwy przycisków podano po polsku, a w ważniejszych miejscach także po angielsku. Domyślnym językiem jest angielski. Po wybraniu polskiego w Ustawieniach tytuł okna zmienia się na **Szuflandia**.
+Instrukcja opisuje **DrawerLand 1.1.1**. Po przełączeniu na język polski aplikacja wyświetla nazwę **Szuflandia**.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -130,7 +136,7 @@ Pod prawym kliknięciem są trzy praktyczne czynności:
 - **Zamknij program**: poproś aplikację o normalne zakończenie. Może jeszcze zapytać o zapis.
 - **Wymuś zamknięcie**: na wypadek zawieszenia. Potwierdzasz osobno, bo niezapisana praca może przepaść.
 
-**Osobny pasek aplikacji** w menu **Widok** oddokowuje prawy pasek, dzięki czemu pozostaje on dostępny nad przywołanymi oknami. Gdy pasek jest zadokowany, wywołanie niektórych aplikacji może schować wcześniej przywołane okna pod pulpit DrawerLand. Jeśli chcesz mieć kilka okien na wierzchu na tym samym biurku, włącz osobny pasek i przywołuj programy po kolei z niego. Poprzednie okna nie będą odsyłane pod pulpit. Systemowy Dock nadal działa niezależnie.
+**Autoukrywanie** jest u góry prawego paska. W tym trybie lister może zajmować także pas przy prawej krawędzi. Po najechaniu na krawędź pasek pojawia się nad listerem, bez zmiany jego rozmiaru i miejsca. **Pasek nad oknami** na dole steruje pływającym paskiem; odznaczenie zostawia pasek w głównym oknie.
 
 Obok prawego paska wyświetlane są informacje o systemie, m.in. obciążenie CPU, dostępna pamięć i miejsce na dyskach. Pod dyskami w sekcji **SIEĆ** znajdziesz oddzielne bloki Wi‑Fi i Ethernet ze stanem połączenia, IP i prędkością łącza. Temperatura CPU lub SoC pojawia się, jeśli Mac udostępnia taki odczyt; inaczej program podaje stan cieplny.
 
@@ -203,7 +209,7 @@ W **Ustawieniach → Kolejność sortowania** wybierz **Najpierw katalogi** albo
 
 Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszystkich szczegółów. Powrót do zapamiętanego folderu korzysta z ostatniej listy, a program sprawdza zmiany w tle. Rozmiary katalogów mogą pojawić się później. Ostatnia znana lista nie jest gwarancją, że odłączony udział nadal jest dostępny. Gdy potrzebujesz sprawdzić zmiany od razu, wybierz **Odśwież** lub `⌘R`.
 
-**Połącz z serwerem** (`⌘K`) korzysta z macOS. Możesz też zrobić to w Finderze i wrócić do DrawerLand. Po zamontowaniu udziału, np. SMB, zobaczysz go w sekcji **Udziały sieciowe** oraz w skrótach do napędów w listerze. Jeśli na pasku nie mieści się komplet ikon napędów, pozostałe znajdziesz pod strzałką. Jeśli skrót `⌘K` nie otwiera okna z DrawerLand, zrób to w Finderze albo zezwól aplikacji na tę czynność w **Ustawienia systemowe → Prywatność i ochrona → Dostępność**.
+**Działania → Połącz z serwerem** (`⌘K`) otwiera okno Szuflandii z edytowalnym adresem SMB. **+** dodaje adres do ulubionych, **−** usuwa tylko wpis. Po nieudanej próbie adres zostaje w polu. macOS obsługuje logowanie i montowanie; po zamontowaniu Szuflandia otwiera udział w listerze.
 
 **Dyski i udziały:** dysk systemowy jest oddzielony od pozostałych dysków fizycznych. Pod fizycznymi znajdziesz osobną sekcję **Udziały**. Wszystkie paski mają tę samą długość.
 
@@ -211,9 +217,19 @@ Po wejściu do dużego folderu program może pokazać nazwy przed zebraniem wszy
 
 Pod ostatnim paskiem dysku lub udziału znajdziesz panel **Sieć** z przyciskiem Speedtest. Panel pokazuje stan Wi-Fi i Ethernetu, adres IP oraz prędkość aktywnego łącza, jeśli macOS ją udostępnia. Przycisk **Speedtest** mierzy osobno opóźnienie, pobieranie i wysyłanie do wskazanego przez Ciebie serwera LibreSpeed. Wybierz gotowy serwer z listy albo **Własny serwer**, żeby podać adres backendu i zakres LAN lub Internet. Naciśnij **Start** dopiero po wyborze; przy serwerze publicznym jego operator widzi Twój adres IP. Test można anulować. Sam podgląd sieci nie uruchamia testu.
 
+## Wygląd i układy
+
+**Widok → Motyw** zmienia i zapisuje wybór od razu: Klasyczny (systemowy), Jasny, Grafitowy, Amiga lub Własny. W **Ustawienia → Wygląd** edytujesz własne kolory, wybierasz tapetę i ustawiasz **Krycie tapety**. Podczas przesuwania od razu widać efekt: 0% pokazuje sam kolor motywu, 100% pokazuje pełny obraz. **Zapisz** zachowuje wartość, **Anuluj** przywraca poprzednią. Tapeta macOS się nie zmienia. W **Widok → System** możesz schować lub pokazać blok informacji o napędach i procesorze oraz wybrać lewą lub prawą stronę, niezależnie od podglądu skrótów.
+
+Układ startowy otwiera Aplikacje w ikonach z Dokumentami sklejonymi poniżej, Pulpit z drzewem oraz iCloud Drive, jeśli jest dostępny. Opcja **Pokazuj układ startowy** wyłącza się po zapisaniu pierwszego własnego układu; można włączyć ją ponownie. Gdy włączono przywracanie listerów i istnieje ostatnia sesja, ma ona pierwszeństwo. Ręczne układy i sesja pamiętają sklejenie, widok listerów i ustawienia drzewa.
+
+Kliknij człon ścieżki, aby przejść do folderu. Kliknięcie pustego miejsca po prawej zaznacza całą ścieżkę do kopiowania (`⌘C`) albo zastąpienia (`⌘V`). Enter otwiera wpisany folder, Esc wraca do przycisków.
+
 ## Ustawienia: etykiety, język i tłumaczenia
 
-W **Ustawieniach** wybierzesz jasny, ciemny albo systemowy wygląd. Ustawisz też zwłokę otwierania folderów i udziałów podczas przeciągania (domyślnie 0,5 s). Nie dotyczy to przycisków **Wstecz**, **Wyżej** ani upuszczenia na **Usuń**.
+Okno **Ustawień** można rozciągnąć. Liczbę widocznych szuflad i układów wpisujesz w dwóch polach liczbowych ustawionych jedno pod drugim. **Wygląd** znajdziesz niżej, pod opisem **Ustawienia wyglądu i kolorów**.
+
+W **Ustawieniach** zmienisz opóźnienie otwierania folderów przy przeciąganiu (domyślnie 0,5 s).
 
 Dymki przycisków i napędów pojawiają się od razu pod kursorem. Mają większy tekst i kontrastowe tło. Dymek pozostaje w listerze, jeśli mieści się pod kursorem. Podpowiedź **Usuń** ma dwa wiersze: **LMB – przenieś do Kosza** i **RMB – usuń trwale**. LMB oznacza lewy, a RMB prawy przycisk myszy. W **Ustawieniach** niezależnie włączysz lub wyłączysz dymki przycisków i dymki napędów. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
 
@@ -228,4 +244,4 @@ W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikac
 
 W menu **DrawerLand → Sprawdź aktualizacje…** możesz ręcznie sprawdzić status publicznego wydania **DrawerLand** na GitHubie. Aplikacja sama niczego nie pobiera ani nie instaluje.
 
-[Zobacz zmiany w wydaniu 1.1.0 (PL i EN).](../CHANGELOG.md)
+[Lista zmian 1.1.1 (PL i EN).](../CHANGELOG.md)

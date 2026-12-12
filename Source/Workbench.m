@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <NetFS/NetFS.h>
 #include <fts.h>
 #import <ApplicationServices/ApplicationServices.h>
 #include <copyfile.h>
@@ -50,8 +51,46 @@ static NSArray<NSDictionary *> *drives(void) {
 @interface DesktopSurface : WBThemeSurface
 @property(copy) void (^openComputer)(NSPoint);
 @property(copy) void (^clearLauncherStack)(void);
+@property(copy) void (^desktopAppearanceChanged)(void);
+@property(nonatomic) NSImage *desktopWallpaper;
+@property(nonatomic) CGFloat wallpaperOpacity;
+@property(nonatomic) BOOL programsOverlay;
 @end
 @implementation DesktopSurface
+-(instancetype)initWithFrame:(NSRect)frame {
+    if((self=[super initWithFrame:frame]))_wallpaperOpacity=.38;
+    return self;
+}
+-(void)viewDidChangeEffectiveAppearance {
+    [super viewDidChangeEffectiveAppearance];
+    __weak DesktopSurface *weakSelf=self;
+    dispatch_async(dispatch_get_main_queue(),^{
+        DesktopSurface *surface=weakSelf;
+        if(surface.desktopAppearanceChanged)surface.desktopAppearanceChanged();
+    });
+}
+-(void)setWallpaperOpacity:(CGFloat)value {
+    _wallpaperOpacity=isfinite(value)?MAX(0,MIN(1,value)):.38;
+    [self setNeedsDisplay:YES];
+}
+-(void)setDesktopWallpaper:(NSImage *)image {
+    _desktopWallpaper=image; [self setNeedsDisplay:YES];
+}
+-(void)drawRect:(NSRect)dirty {
+    [super drawRect:dirty];
+    NSImage *image=self.desktopWallpaper;
+    if(!image || self.wallpaperOpacity<=0 || image.size.width<=0 || image.size.height<=0)return;
+    NSRect b=self.bounds;
+    CGFloat fill=MAX(NSWidth(b)/image.size.width,NSHeight(b)/image.size.height);
+    NSSize size=NSMakeSize(image.size.width*fill,image.size.height*fill);
+    NSRect destination=NSMakeRect(NSMidX(b)-size.width/2,NSMidY(b)-size.height/2,size.width,size.height);
+    [image drawInRect:destination fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
+             fraction:self.wallpaperOpacity respectFlipped:YES hints:nil];
+}
+-(void)setFrameSize:(NSSize)size {
+    [super setFrameSize:size];
+    if(self.desktopWallpaper)[self setNeedsDisplay:YES];
+}
 -(BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
 -(void)mouseDown:(NSEvent *)e {
     if(self.clearLauncherStack)self.clearLauncherStack();
@@ -345,7 +384,25 @@ static void wbClosePreviewForTable(NSTableView *table) {
     if(currentWBPreview.originTable==table){ [currentWBPreview close]; currentWBPreview=nil; }
 }
 
+@interface WBPathCrumbOverlay : NSView
+@end
+@implementation WBPathCrumbOverlay
+-(NSView *)hitTest:(NSPoint)point {
+    NSView *hit=[super hitTest:point];
+    return hit==self?nil:hit;
+}
+@end
+@interface WBPathCrumbButton : NSButton
+@property NSURL *folderURL;
+@property NSArray<NSURL *> *collapsedURLs;
+@end
+@implementation WBPathCrumbButton
+-(BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+-(void)resetCursorRects { [self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor]; }
+@end
+
 @interface WBPathField : NSTextField
+@property(copy) void (^revealPathEditor)(void);
 -(BOOL)selectWholePathOnFirstClick:(NSEvent *)event;
 @end
 @implementation WBPathField
@@ -356,6 +413,7 @@ static void wbClosePreviewForTable(NSTableView *table) {
     NSText *before=self.currentEditor;
     if(before && win.firstResponder==before)return NO;  // already editing: normal caret placement
     if(!win.isKeyWindow)[win makeKeyWindow];
+    if(self.revealPathEditor)self.revealPathEditor();
     [self selectText:nil];
     NSText *editor=self.currentEditor;
     if(!editor || win.firstResponder!=editor)return NO;
@@ -490,6 +548,13 @@ static void wbClosePreviewForTable(NSTableView *table) {
 
 
 static const CGFloat dockTop=9, dockRailWidth=158, dockReserve=174;
+// Leave a narrow gutter for the existing right-edge hover target. Neither
+// hover nor floating/embedded mode changes any listers' available space.
+static const CGFloat wbProgramRevealWidth=13, wbProgramOverlayGutter=14;
+static CGFloat wbListerRightReserve(NSView *desktop) {
+    return [desktop isKindOfClass:DesktopSurface.class] && ((DesktopSurface *)desktop).programsOverlay
+        ?wbProgramOverlayGutter:dockReserve;
+}
 static const CGFloat dockRowHeight=42*1.1+3, dockIconSize=32*1.1, dockLabelSize=11*1.1;
 #import "ListerToolbar.inc"
 #import "ListerShortcutCore.inc"
@@ -569,8 +634,8 @@ typedef NS_OPTIONS(NSUInteger, DrawerEdge) { EdgeLeft=1, EdgeRight=2, EdgeBottom
     if (!self.superview) return;
     NSRect b=self.superview.bounds, f=self.frame;
     CGFloat floorY=MAX(dockTop,self.safeBottom);
-    if(self.zoomed){ self.frame=NSMakeRect(184,floorY,NSWidth(b)-184-dockReserve,NSHeight(b)-52-floorY); return; }
-    CGFloat right=NSWidth(b)-dockReserve,top=MAX(320,NSHeight(b)-52);
+    if(self.zoomed){ self.frame=NSMakeRect(184,floorY,NSWidth(b)-184-wbListerRightReserve(self.superview),NSHeight(b)-52-floorY); return; }
+    CGFloat right=NSWidth(b)-wbListerRightReserve(self.superview),top=MAX(320,NSHeight(b)-52);
     f.size.width=MAX(self.compactMinimum?:520,MIN(f.size.width,right-184));
     f.size.height=MAX(260,MIN(f.size.height,top-floorY));
     f.origin.x=MAX(184,MIN(f.origin.x,right-f.size.width));
@@ -755,7 +820,7 @@ static NSRect wbDragMagneticFrame(NSRect raw,DrawerPane *pane,WBMagneticDrag *dr
     drag.contactConfirmed=NO;
     if(!pane.superview)return raw;
     NSRect available=pane.superview.bounds,visible=raw,result=raw;
-    CGFloat maxX=NSWidth(available)-dockReserve-NSWidth(raw);
+    CGFloat maxX=NSWidth(available)-wbListerRightReserve(pane.superview)-NSWidth(raw);
     CGFloat minY=MAX(dockTop,pane.safeBottom),maxY=MAX(320,NSHeight(available)-52)-NSHeight(raw);
     visible.origin.x=MAX(184,MIN(NSMinX(raw),maxX));
     visible.origin.y=MAX(minY,MIN(NSMinY(raw),maxY));
@@ -809,7 +874,7 @@ static NSRect wbOrdinaryMagneticResize(NSRect raw,NSRect original,DrawerPane *pa
     CGFloat fixed=upper?wbAxisMin(original,vertical):wbAxisMax(original,vertical);
     CGFloat minimumSize=vertical?260:(pane.compactMinimum?:520);
     CGFloat floor=vertical?MAX(dockTop,pane.safeBottom):184;
-    CGFloat ceiling=vertical?NSHeight(pane.superview.bounds)-52:NSWidth(pane.superview.bounds)-dockReserve;
+    CGFloat ceiling=vertical?NSHeight(pane.superview.bounds)-52:NSWidth(pane.superview.bounds)-wbListerRightReserve(pane.superview);
     CGFloat min=upper?fixed+minimumSize:floor,max=upper?ceiling:fixed-minimumSize;
     CGFloat previous=drag.hasPrevious?drag.previous:(upper?wbAxisMax(original,vertical):wbAxisMin(original,vertical));
     drag.previous=edge; drag.hasPrevious=YES;
@@ -841,12 +906,18 @@ static NSRect wbOrdinaryMagneticResize(NSRect raw,NSRect original,DrawerPane *pa
 }
 -(void)resetCursorRects {
     if(self.resizing) { [self addCursorRect:self.bounds cursor:NSCursor.crosshairCursor]; return; }
-    NSRect r=self.bounds;
-    for(NSView *v in self.subviews) if([v isKindOfClass:CloseGadget.class]) {
-        [self addCursorRect:NSMakeRect(0,0,NSMinX(v.frame),NSHeight(r)) cursor:NSCursor.openHandCursor];
-        r.origin.x=NSMaxX(v.frame); r.size.width=NSWidth(self.bounds)-r.origin.x; break;
+    NSArray<NSView *> *controls=[self.subviews sortedArrayUsingComparator:^NSComparisonResult(NSView *a,NSView *b){
+        CGFloat ax=NSMinX(a.frame),bx=NSMinX(b.frame);
+        return ax<bx?NSOrderedAscending:ax>bx?NSOrderedDescending:NSOrderedSame;
+    }];
+    CGFloat x=NSMinX(self.bounds);
+    for(NSView *v in controls){
+        if(![v isKindOfClass:NSButton.class] || v.hidden)continue;
+        CGFloat start=MAX(x,NSMinX(v.frame)), end=MAX(start,NSMaxX(v.frame));
+        if(start>x)[self addCursorRect:NSMakeRect(x,0,start-x,NSHeight(self.bounds)) cursor:NSCursor.openHandCursor];
+        x=end;
     }
-    [self addCursorRect:r cursor:NSCursor.openHandCursor];
+    if(x<NSMaxX(self.bounds))[self addCursorRect:NSMakeRect(x,0,NSMaxX(self.bounds)-x,NSHeight(self.bounds)) cursor:NSCursor.openHandCursor];
 }
 -(BOOL)mouseDownCanMoveWindow { return NO; }
 -(void)mouseDown:(NSEvent *)e {
@@ -867,7 +938,7 @@ static NSRect wbOrdinaryMagneticResize(NSRect raw,NSRect original,DrawerPane *pa
     if(self.resizing) {
         if(!self.pane.superview)return;
         CGFloat minW=self.pane.compactMinimum?:520;
-        CGFloat maxW=NSWidth(self.pane.superview.bounds)-dockReserve-NSMinX(f);
+        CGFloat maxW=NSWidth(self.pane.superview.bounds)-wbListerRightReserve(self.pane.superview)-NSMinX(f);
         f.size.width=MAX(minW,MIN(f.size.width+dx,maxW));
         CGFloat bottom=MAX(MAX(dockTop,self.pane.safeBottom),MIN(NSMaxY(f)-260,NSMinY(f)+dy));
         f.size.height=NSMaxY(f)-bottom; f.origin.y=bottom;
@@ -919,7 +990,7 @@ static NSRect wbOrdinaryMagneticResize(NSRect raw,NSRect original,DrawerPane *pa
     if(self.groupResize){self.groupResize(self.edges,dx,dy);return;}
     CGFloat minW=pane.compactMinimum?:520;
     if(self.edges&EdgeLeft) lx=MAX(184,MIN(rx-minW,lx+dx));
-    if(self.edges&EdgeRight) rx=MIN(NSWidth(available)-dockReserve,MAX(lx+minW,rx+dx));
+    if(self.edges&EdgeRight) rx=MIN(NSWidth(available)-wbListerRightReserve(pane.superview),MAX(lx+minW,rx+dx));
     if(self.edges&EdgeBottom) by=MAX(MAX(dockTop,pane.safeBottom),MIN(ty-260,by+dy));
     if(self.edges&EdgeTop) ty=MIN(NSHeight(available)-52,MAX(by+260,ty+dy));
     NSRect frame=NSMakeRect(lx,by,rx-lx,ty-by);
@@ -1176,12 +1247,16 @@ static NSUInteger activeFileJobs;
 #import "TransferProgress.inc"
 #import "TransferQueue.inc"
 
+#import "SMBCopyWatch111.inc"
 @class WBCopyRecovery;
 @interface WBCopyJob : NSObject
 @property NSCondition *gate;
 @property WBTransferLane *transferLane;
 @property(atomic) BOOL paused,cancelled;
 @property(copy) void (^cloudWaiting)(BOOL);
+@property WBSMBCopyWatch *smbWatch;
+@property(atomic) BOOL smbShowingWait;
+@property BOOL smbUncertainCancel; // worker owned
 @property unsigned long long bytes;
 @property unsigned long long lastCopied;
 // Worker queue owns these counters; main gets a value snapshot in -report:.
@@ -1215,13 +1290,22 @@ static NSUInteger activeFileJobs;
         [self.gate lock]; self.paused=NO; [self.gate broadcast]; [self.gate unlock];
     }
 }
--(void)waitForQueueBoundary { [self.transferLane checkpoint]; }
+-(void)waitForQueueBoundary {
+    // A cooperative pause/queue wait is not a stalled network syscall.
+    BOOL watching=self.smbWatch.active && self.isQueued;
+    BOOL stalled=watching?[self.smbWatch finish]:NO;
+    [self.transferLane checkpoint];
+    if(watching && !self.cancelled){[self.smbWatch begin];self.smbWatch.sawStall=stalled;}
+}
 -(void)waitForQueueDecision:(BOOL)waiting { [self.transferLane waitForDecision:waiting]; }
 -(void)finishQueue { [self.transferLane finish]; }
 -(void)waitIfPaused {
     [self.gate lock];
     if(self.paused && self.pausedAtBoundary)dispatch_async(dispatch_get_main_queue(),^{ if(self.paused && self.pausedAtBoundary)self.pausedAtBoundary(); });
+    BOOL watching=self.smbWatch.active && self.paused;
+    BOOL stalled=watching?[self.smbWatch finish]:NO;
     while(self.paused && !self.cancelled)[self.gate wait];
+    if(watching && !self.cancelled){[self.smbWatch begin];self.smbWatch.sawStall=stalled;}
     [self.gate unlock];
 }
 -(BOOL)togglePause {
@@ -1298,6 +1382,7 @@ static void wbBuildTransferPlan(NSArray<NSURL *> *sources,NSUInteger targets,WBC
 }
 
 static void wbTransferStagedFile(WBCopyJob *job) {
+    [job.smbWatch progress];
     WBTransferProgress p=job.transfer;
     wbAddTransferAmount(&p.filesStaged,1);
     job.transfer=p;
@@ -1339,6 +1424,7 @@ static int wbCopyStatus(int what,int stage,copyfile_state_t state,const char *sr
                 unsigned long long sum=job.bytes;
                 if(wbAddTransferAmount(&sum,bytes-job.lastCopied))job.bytes=sum;
             }
+            if(bytes>job.lastCopied)[job.smbWatch progress];
             job.lastCopied=bytes;
         }
         [job report:NO];
@@ -1533,6 +1619,7 @@ static BOOL prepareCloudSource(NSURL *src,WBCopyJob *job,NSError **err) {
 }
 #import "CopyRecovery110.inc"
 #import "CopyMerge110.inc"
+#import "SMBCopyRecovery111.inc"
 static NSURL *copyOneNamed(NSURL *src,NSURL *target,NSString *name,WBCopyJob *job,const struct stat *replace,NSError **err) {
     if(job.recovery)return wbRecoverableCopy(src,target,name,job,replace,err);
     if(!prepareCloudSource(src,job,err))return nil;
@@ -1727,12 +1814,14 @@ static NSDictionary *wbDeleteIdentity(NSURL *url) {
     BOOL smb=statfs(parent.fileSystemRepresentation,&fs)==0 && !strcmp(fs.f_fstypename,"smbfs");
     return @{@"url":url,@"device":@(st.st_dev),@"inode":@(st.st_ino),@"mode":@(st.st_mode),
              @"birth":@(st.st_birthtimespec.tv_sec),@"birthNS":@(st.st_birthtimespec.tv_nsec),
+             @"mtime":@(st.st_mtimespec.tv_sec),@"mtimeNS":@(st.st_mtimespec.tv_nsec),
+             @"ctime":@(st.st_ctimespec.tv_sec),@"ctimeNS":@(st.st_ctimespec.tv_nsec),
              @"parent":parent.URLByResolvingSymlinksInPath.path?:parent.path,@"smb":@(smb)};
 }
 static BOOL wbDeleteIdentityMatches(NSDictionary *wanted) {
     NSDictionary *now=wbDeleteIdentity(wanted[@"url"]);
     if(!now)return NO;
-    for(NSString *key in @[@"device",@"inode",@"mode",@"birth",@"birthNS",@"parent",@"smb"])
+    for(NSString *key in @[@"device",@"inode",@"mode",@"birth",@"birthNS",@"mtime",@"mtimeNS",@"ctime",@"ctimeNS",@"parent",@"smb"])
         if(![wanted[key] isEqual:now[key]])return NO;
     return YES;
 }
@@ -2134,7 +2223,13 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
 -(void)toggleListerFolderTree:(id)sender;
 @property NSFont *listNameFont,*listFolderFont,*listMetadataFont;
 -(void)applyListerTextStyle;
-@property NSTextField *caption,*pathView,*status;
+@property NSTextField *caption,*status;
+@property WBPathField *pathView;
+@property WBPathCrumbOverlay *pathCrumbs;
+@property NSColor *pathInk;
+@property BOOL pathEditing;
+-(void)refreshPathBreadcrumbs;
+-(void)resetPathPresentation;
 @property NSButton *roleButton;
 @property WBActionButton *cloneButton;
 @property NSScrollView *driveStrip;
@@ -2359,7 +2454,9 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     self.folderTreeButton.contentTintColor=NSColor.whiteColor;
     [self.folderTreeButton setAccessibilityLabel:DL(@"tree.toggle")];
     wbSetListerHint(self.folderTreeButton,self.pane,DL(@"tree.toggle"),wbListerActionHintsKey);
-    self.caption.frame=NSMakeRect(58,7,fw-192,20);
+    NSTextField *divider=label(@"│",12,NSFontWeightRegular,[NSColor.whiteColor colorWithAlphaComponent:.33],NSMakeRect(54,8,7,18));
+    [divider setAccessibilityElement:NO]; [stripe addSubview:divider];
+    self.caption.frame=NSMakeRect(64,7,fw-198,20);
     self.caption.lineBreakMode=NSLineBreakByTruncatingMiddle;
     self.caption.autoresizingMask=NSViewWidthSizable; [stripe addSubview:self.caption];
     self.roleButton=actionButton(DL(@"ui.source"),self,@selector(toggleRole:),NSMakeRect(fw-96,2,86,28),stripe,NSViewMinXMargin);
@@ -2449,12 +2546,17 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     }];
     NSView *crumb=[[NSView alloc] initWithFrame:NSMakeRect(7,toolY-32,fw-14,28)];
     crumb.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin; wbThemePaint(crumb,paper,YES); [frame addSubview:crumb];
-    self.pathView=[[WBPathField alloc] initWithFrame:NSMakeRect(7,4,fw-30,20)];
+    self.pathView=[[WBPathField alloc] initWithFrame:NSMakeRect(7,4,fw-24,20)];
     self.pathView.editable=YES; self.pathView.selectable=YES; self.pathView.bordered=NO; self.pathView.drawsBackground=NO;
     self.pathView.font=[NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; self.pathView.textColor=ink;
     self.pathView.target=self; self.pathView.action=@selector(submitPath:); self.pathView.cell.sendsActionOnEndEditing=NO;
     [self.pathView setAccessibilityLabel:DL(@"ui.folder_path")]; self.pathView.placeholderString=DL(@"ui.paste_a_path_and_press_return");
+    self.pathInk=ink; self.pathView.delegate=self;
     self.pathView.autoresizingMask=NSViewWidthSizable; [crumb addSubview:self.pathView];
+    self.pathCrumbs=[[WBPathCrumbOverlay alloc] initWithFrame:crumb.bounds];
+    self.pathCrumbs.autoresizingMask=NSViewWidthSizable; [crumb addSubview:self.pathCrumbs];
+    __weak Desk *pathOwner=self;
+    self.pathView.revealPathEditor=^{ [pathOwner revealPathEditor]; };
     crumb.postsFrameChangedNotifications=YES;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pathRowResized:) name:NSViewFrameDidChangeNotification object:crumb];
 
@@ -2462,7 +2564,10 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     list.autoresizingMask=NSViewWidthSizable|NSViewHeightSizable;
     list.hasVerticalScroller=YES; list.autohidesScrollers=YES; list.borderType=NSBezelBorder;
     self.table=[[WorkTable alloc] initWithFrame:list.contentView.bounds]; self.table.headerView=[[NSTableHeaderView alloc] initWithFrame:NSMakeRect(0,0,fw-16,22)];
-    [self applyListerTextStyle]; self.table.usesAlternatingRowBackgroundColors=YES;
+    [self applyListerTextStyle];
+    BOOL classicTheme=!wbThemeCurrentChoice||[wbThemeCurrentChoice isEqualToString:@"system"];
+    self.table.usesAlternatingRowBackgroundColors=classicTheme;
+    if(!classicTheme)self.table.backgroundColor=wbThemeColor(WBThemePath);
     self.table.allowsColumnResizing=NO;
     self.table.columnAutoresizingStyle=NSTableViewNoColumnAutoresizing;
     NSTableColumn *col=[[NSTableColumn alloc] initWithIdentifier:@"name"]; col.title=DL(@"ui.name");
@@ -2536,12 +2641,14 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     }
 
 }
--(void)pathRowResized:(NSNotification *)note { [self layoutNewFolderEditor]; }
+#import "PathBreadcrumb111.inc"
+-(void)pathRowResized:(NSNotification *)note { [self layoutNewFolderEditor]; [self refreshPathBreadcrumbs]; }
 -(void)focusPath:(id)sender {
     [self closeNewFolderEditor];
-    if(self.directory.isFileURL) self.pathView.stringValue=self.directory.path;
-    else self.pathView.stringValue=@"";
+    [self revealPathEditor];
     [self.pathView selectText:nil];
+    NSText *editor=self.pathView.currentEditor;
+    [editor setSelectedRange:NSMakeRange(0,editor.string.length)];
     if([self.window isKindOfClass:WBWindow.class])[(WBWindow *)self.window setPathFieldForCopy:(WBPathField *)self.pathView];
 }
 -(NSString *)copyablePath {
@@ -2550,14 +2657,14 @@ static BOOL wbSameListerURL(NSURL *lhs,NSURL *rhs) {
     return url.isFileURL?url.path:nil;
 }
 -(void)submitPath:(id)sender {
-    NSString *p=[self.pathView.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSString *p=[(self.pathView.currentEditor.string?:self.pathView.stringValue) stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
     NSURL *u=nil;
     if(wbIsNetworkBrowseURL(self.directory) &&
        !([p hasPrefix:@"file://"] || [p hasPrefix:@"/"] || [p hasPrefix:@"~/"] || [p isEqualToString:@"~"])){
         u=wbCheckedSMBAddress(p);
         if(!u){ [self setSMBStatus:DL(@"smb.invalid_address") detail:nil]; return; }
         [self.window makeFirstResponder:self.table];
-        self.pathView.stringValue=@"";
+        [self resetPathPresentation];
         [self openFinderForSMBAddress:u];
         return;
     }
@@ -3040,7 +3147,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
     }
     if(self.smbServices)[self leaveSMBNetwork];
     BOOL computer=isComputer(u);
-    NSString *p=computer?u.absoluteString:u.path, *home=NSHomeDirectory();
+    NSString *p=computer?u.absoluteString:u.path;
     self.listingBusy=YES;
     if(!computer){
         wbInvalidateShareWork(p); wbRememberPath(p);
@@ -3049,10 +3156,8 @@ static CGFloat wbListClipTop(NSClipView *clip) {
     if(!keep){
     self.caption.stringValue=computer?computerName():[p isEqualToString:self.work.path]?DL(@"ui.work"):
         [p isEqualToString:@"/Volumes"]?DL(@"ui.shares"):[p isEqualToString:@"/"]?DL(@"ui.drive_2"):u.lastPathComponent;
-    self.pathView.stringValue=computer?@"":[p isEqualToString:home]?@"~":
-        [p hasPrefix:[home stringByAppendingString:@"/"]]?[@"~" stringByAppendingString:[p substringFromIndex:home.length]]:p;
     self.pathView.placeholderString=computer?DL(@"ui.drives_and_shares_paste_a_path_to_go_directly_there"):DL(@"ui.paste_a_path_and_press_return");
-    self.pathView.toolTip=computer?nil:p;
+    [self resetPathPresentation];
     }
     NSArray *cached=[folderCache objectForKey:p];
     self.refreshing=keep; self.loading=!keep && cached==nil;
@@ -3482,7 +3587,23 @@ static CGFloat wbListClipTop(NSClipView *clip) {
         });
     });
 }
+-(void)controlTextDidEndEditing:(NSNotification *)note {
+    if(note.object==self.pathView)[self resetPathPresentation];
+}
 -(BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)action {
+    if(control==self.pathView){
+        if(action==@selector(cancelOperation:)){
+            ++self.pathRevision;
+            [self.window makeFirstResponder:self.table];
+            [self resetPathPresentation];
+            return YES;
+        }
+        if(action==@selector(insertNewline:) || action==@selector(insertNewlineIgnoringFieldEditor:)){
+            [self submitPath:control];
+            return YES;
+        }
+        return NO;
+    }
     if(control==self.patternField){
         if(action==@selector(insertNewline:) || action==@selector(insertNewlineIgnoringFieldEditor:)){
             [self submitPattern:control]; return YES;
@@ -3740,7 +3861,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
 -(void)cancelTransfer:(id)sender {
     if(!self.transferJob)return;
     [self.transferJob cancelJob]; if(self.cancelTransferDecision)[self closeFileDecision]; self.pauseButton.enabled=NO; self.cancelCopyButton.enabled=NO; self.queueCopyButton.enabled=NO;
-    self.status.stringValue=DL(@"ui.cancelling");
+    self.status.stringValue=DL(self.transferJob.smbShowingWait?@"recovery.smb_cancelling":@"ui.cancelling");
 }
 -(void)toggleCopyPause:(id)sender {
     if(!self.transferJob || self.transferJob.cancelled || self.transferJob.isQueued)return;
@@ -3792,6 +3913,24 @@ static CGFloat wbListClipTop(NSClipView *clip) {
     self.status.stringValue=DL(@"ui.queued");
     __weak Desk *weakSelf=self;
     __weak WBCopyJob *weakJob=job;
+    NSSet *smbRoots=record && !moving?wbSMBCopyMountRoots():[NSSet set];
+    if(smbRoots.count){
+        job.smbWatch=[WBSMBCopyWatch new];
+        job.smbWatch.changed=^(BOOL waiting){
+            Desk *owner=weakSelf;WBCopyJob *live=weakJob;
+            if(!owner || !live || owner.transferJob!=live)return;
+            live.smbShowingWait=waiting;
+            if(waiting) {
+                NSString *message=DL(live.cancelled?@"recovery.smb_cancelling":@"recovery.smb_unconfirmed");
+                owner.status.stringValue=message;owner.status.toolTip=message;
+                owner.transferAmounts.stringValue=message;owner.transferAmounts.toolTip=message;
+                [owner.transferProgress updateFraction:-1 description:message];
+            } else if(!live.cancelled){
+                owner.status.stringValue=DL(@"ui.copying");
+                owner.status.toolTip=nil;
+            }
+        };
+    }
     job.transferLane.changed=^(WBTransferQueueState state,NSUInteger position) {
         Desk *owner=weakSelf; WBCopyJob *live=weakJob;
         if(!owner || owner.transferJob!=live || live.cancelled)return;
@@ -3822,7 +3961,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
     };
     job.progress=^(WBTransferProgress p){
         Desk *owner=weakSelf; WBCopyJob *live=weakJob;
-        if(!owner || owner.transferJob!=live || live.cancelled)return;
+        if(!owner || owner.transferJob!=live || live.cancelled || live.smbShowingWait)return;
         [owner displayTransferProgress:p];
         if(!live.paused)
             owner.status.stringValue=[NSString stringWithFormat:@"%@: %lu/%lu",
@@ -3871,6 +4010,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
                 if(!error)wbMergeGuardTask(job,task,&error);
                 NSURL *out=nil; BOOL skipped=NO, expanded=NO;
                 NSURL *reportDest=[dir URLByAppendingPathComponent:u.lastPathComponent];
+                BOOL networkInterrupted=NO;
                 do {
                 const unsigned long long bytesBefore=job.bytes;
                 if(record && !error) {
@@ -3957,12 +4097,75 @@ static CGFloat wbListClipTop(NSClipView *clip) {
                         break;
                     }
                 }
+                BOOL smbRetryUsed=NO;
+                BOOL onSMB=job.smbWatch && (wbSMBCopyPathOnShare(u,smbRoots) || wbSMBCopyPathOnShare(dir,smbRoots) ||
+                    [receipt[@"source"][@"fs"] isEqual:@"smbfs"] || [receipt[@"volume"][@"fs"] isEqual:@"smbfs"]);
                 for(;;) {
                 // Crash journal should record chosen result immediately before this attempt, not
                 // while the user is still deciding which destination name to use.
+                BOOL observe=onSMB && !error && !job.cancelled;
+                if(observe)[job.smbWatch begin];
                 out=(error || job.cancelled)?nil:(moving?moveOneNamed(u,dir,duplicateName,collision?&existing:NULL,&error):
                                           copyOneNamed(u,dir,duplicateName,job,collision?&existing:NULL,&error));
-                if(out || job.cancelled || !error)break;
+                BOOL stalled=observe?[job.smbWatch finish]:NO;
+                if(out)break;
+                if(job.cancelled){
+                    if(observe && (stalled || [wbRecoveryRow(job,u,dir)[@"phase"] isEqual:@"publishing"])){
+                        job.smbUncertainCancel=YES;job.recoveryPreserve=YES;
+                    }
+                    break;
+                }
+                if(observe && error && (stalled || wbSMBCopyConnectivityError(error))){
+                    networkInterrupted=YES;
+                    if(smbRetryUsed){job.recoveryPreserve=YES;break;}
+                    [job waitForQueueDecision:YES];
+                    // If the syscall came back early with a network error, give the share the
+                    // full wait interval. Cancellation only stops future worker activity.
+                    if(!stalled){
+                        NSString *waiting=DL(@"recovery.smb_waiting");
+                        dispatch_async(dispatch_get_main_queue(),^{
+                            if(self.transferJob==job && !job.cancelled){
+                                job.smbShowingWait=YES;
+                                self.status.stringValue=waiting; self.status.toolTip=waiting;
+                                self.transferAmounts.stringValue=waiting; self.transferAmounts.toolTip=waiting;
+                                [self.transferProgress updateFraction:-1 description:waiting];
+                            }
+                        });
+                        CFTimeInterval until=CACurrentMediaTime()+wbSMBCopyWaitSeconds;
+                        while(!job.cancelled && CACurrentMediaTime()<until)[NSThread sleepForTimeInterval:.10];
+                    }
+                    if(job.cancelled){job.smbUncertainCancel=YES;job.recoveryPreserve=YES;break;}
+                    dispatch_semaphore_t response=dispatch_semaphore_create(0);
+                    __block NSInteger again=0;
+                    dispatch_async(dispatch_get_main_queue(),^{
+                        if(job.cancelled || !self.pane.superview){dispatch_semaphore_signal(response);return;}
+                        job.smbShowingWait=NO;
+                        [self showTransferRetry:u reason:DL(@"recovery.smb_unconfirmed") openers:nil allowSkip:NO busy:NO
+                                    completion:^(NSInteger choice){again=choice;dispatch_semaphore_signal(response);}];
+                    });
+                    while(dispatch_semaphore_wait(response,dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC)) && !job.cancelled){}
+                    if(job.cancelled || again!=1){job.smbUncertainCancel=YES;job.recoveryPreserve=YES;[job cancelJob];break;}
+                    [job waitForQueueDecision:NO]; [job waitForQueueBoundary]; [job waitIfPaused];
+                    if(job.cancelled){job.smbUncertainCancel=YES;job.recoveryPreserve=YES;break;}
+                    NSError *verificationError=nil;
+                    [job.smbWatch begin];
+                    WBSMBCopyOutcome result=wbSMBCopyCheckBeforeRetry(job,u,dir,dest,present?&existing:NULL,&verificationError);
+                    [job.smbWatch finish];
+                    if(job.cancelled){job.smbUncertainCancel=YES;job.recoveryPreserve=YES;break;}
+                    if(result==WBSMBCopyAlreadyPublished){
+                        WBTransferProgress verified=job.transfer;
+                        verified.filesStaged=1;job.transfer=verified;
+                        out=dest;error=nil;break;
+                    }
+                    if(result!=WBSMBCopyRetry){error=verificationError?:wbRecError(@"recovery.changed");break;}
+                    smbRetryUsed=YES;
+                    job.bytes=bytesBefore;
+                    WBTransferProgress reset=job.transfer;reset.finalizing=NO;reset.filesStaged=0;job.transfer=reset;
+                    [job report:YES];
+                    error=nil;
+                    continue;
+                }
+                if(!error)break;
                 if(!originalReady || !wbRetryError(error,moving) ||
                    !wbTransferPathUnchanged(u,&original) || !wbTransferPathUnchanged(dest,present?&existing:NULL))break;
                 // The failed attempt's bytes were written to its discarded staging area.
@@ -4025,7 +4228,11 @@ static CGFloat wbListClipTop(NSClipView *clip) {
                 } else if(!job.cancelled){
                     if(!why)why=[NSString stringWithFormat:@"%@: %@",drawerName(dir.path),error.localizedDescription?:DL(@"ui.couldn_t_save_the_file")];
                 }
-                if(!moving && !out && !job.cancelled)wbAppendCopyReportTree(reportRows,u,reportDest,error.localizedDescription,job,0);
+                if(!moving && !out && !job.cancelled){
+                    // Don't start an unbounded walk of the disconnected share for a report.
+                    if(networkInterrupted)wbAppendCopyReport(reportRows,u,reportDest,error.localizedDescription);
+                    else wbAppendCopyReportTree(reportRows,u,reportDest,error.localizedDescription,job,0);
+                }
                 wbTransferResolved(job,out?1:0);
             }
         }
@@ -4051,6 +4258,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
                 if(wbSameListerURL(self.directory,from))localMoves=movedFrom[from];
             }
             NSString *summary=wbTransferSummary(job.transfer,job.cancelled,job.discardedStaging);
+            if(job.smbUncertainCancel)summary=[summary stringByAppendingFormat:@" · %@",DL(@"recovery.smb_unconfirmed")];
             if(!moving && (reportRows.count || userSkippedFiles)){
                 NSString *(^count)(unsigned long long)=^NSString *(unsigned long long n){
                     return [NSNumberFormatter localizedStringFromNumber:@(n) numberStyle:NSNumberFormatterDecimalStyle];
@@ -4430,24 +4638,49 @@ static CGFloat wbListClipTop(NSClipView *clip) {
 @property NSView *taskLayoutDock;
 @property NSScrollView *taskLayoutScroll;
 @property NSTextField *taskLayoutHeading;
-@property NSPopUpButton *taskLayoutCountPicker;
+@property NSTextField *taskLayoutCountField;
+@property NSView *settingsDocument;
 @property NSObject *currentTaskLayoutOwner,*pendingTaskLayoutProbe;
 -(void)rebuildTaskLayoutDock;
 -(void)layoutTaskLayoutDock;
 @property NSScrollView *dockScroll;
 @property RunningAppPanel *floatingDock;
-@property NSMenuItem *floatingDockMenu,*fillDesktopMenu;
+@property NSMenuItem *fillDesktopMenu,*mainWindowButtonsMenu;
+@property NSMenu *themeMenu,*systemPanelMenu;
+@property BOOL nativeFullscreenTransition111;
+@property WBThemeSurface *dockContainer;
+@property NSButton *dockAutoHideCheck,*dockPinCheck;
 @property BOOL fillDesktopEnabled, adjustingDesktop;
 @property NSPanel *settingsPanel;
+@property NSPanel *networkConnectPanel;
+@property NSTextField *networkConnectAddress,*networkConnectStatus;
+@property NSButton *networkConnectButton,*networkFavoriteAdd,*networkFavoriteRemove;
+@property NSPopUpButton *networkConnectFavorites;
+@property NSURL *networkMountURL;
+@property BOOL networkConnectBusy;
+@property(copy) NSString *networkConnectDraft;
+@property NSPanel *appearancePanel;
+@property BOOL appearanceEditingCustom;
+@property NSSlider *appearanceWallpaperOpacity;
+@property NSTextField *appearanceOpacityValue;
+@property CGFloat appearanceOriginalOpacity;
+@property NSArray<NSColorWell *> *appearanceWells;
+@property NSTextField *appearanceWallpaperLabel;
+@property NSString *appearanceWallpaperPath;
+@property NSImage *appearanceOriginalWallpaper;
+@property NSTimer *dockHoverTimer;
+@property BOOL dockIsHovered;
+-(NSDictionary *)displayPreferences;
+-(void)layoutDisplayStatus;
 @property NSMenu *shortcutCheatMenu;
 @property NSScrollView *shortcutCheat;
 @property(weak) WBStatusView *volumeStatus;
 @property NSPopUpButton *dragSpringDelayPicker,*listerSortPicker;
 @property NSPopUpButton *listerFontFamilyPicker;
-@property NSButton *restoreListersCheck,*listerActionHintsCheck,*listerDriveHintsCheck;
+@property NSButton *restoreListersCheck,*showStarterLayoutCheck,*listerActionHintsCheck,*listerDriveHintsCheck;
 @property BOOL trackListerSession;
 @property NSTextField *widthField,*heightField,*settingsPathLabel,*settingsHint,*drawerCountField,*languageHint;
-@property NSPopUpButton *languagePicker,*themePicker;
+@property NSPopUpButton *languagePicker;
 @property NSString *settingsPath;
 @property NSRect savedDesktopFrame;
 @property NSWindowStyleMask ordinaryStyle;
@@ -4469,6 +4702,8 @@ static CGFloat wbListClipTop(NSClipView *clip) {
 @end
 @implementation WorkbenchApp
 #import "ListerShortcutApp.inc"
+#import "Appearance111.inc"
+#import "MainWindow111.inc"
 -(NSURL *)work {
     NSString *p=[NSUserDefaults.standardUserDefaults stringForKey:@"WorkFolder"];
     return [NSURL fileURLWithPath:p.length?p:NSHomeDirectory() isDirectory:YES];
@@ -4510,7 +4745,7 @@ static CGFloat wbListClipTop(NSClipView *clip) {
     return [NSUserDefaults.standardUserDefaults stringForKey:key];
 }
 -(NSInteger)drawerCount {
-    NSNumber *n=[NSUserDefaults.standardUserDefaults objectForKey:@"VisibleDrawers"];
+    NSNumber *n=[[self settingsDefaults111] objectForKey:@"VisibleDrawers"];
     return n?MAX(0,MIN(64,n.integerValue)):12;
 }
 -(void)layoutSidebar {
@@ -4611,24 +4846,7 @@ static BOOL wbFinderConnect(pid_t pid) {
     }
     CFRelease(ax); return invoked;
 }
--(void)connectToServer:(id)sender {
-    if(!AXIsProcessTrusted()){
-        NSAlert *notice=[NSAlert new]; notice.messageText=DL(@"ui.connect_to_server_in_finder");
-        notice.informativeText=DL(@"ui.to_open_the_dialog_with_k_from_drawerland_allow_it_in_system_setti");
-        [notice addButtonWithTitle:DL(@"ui.switch_to_finder")]; [notice addButtonWithTitle:DL(@"ui.open_accessibility_settings")]; [notice addButtonWithTitle:DL(@"ui.cancel")];
-        [notice beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse response){
-            if(response==NSAlertFirstButtonReturn) [[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.finder"].firstObject activateWithOptions:0];
-            if(response==NSAlertSecondButtonReturn) (void)AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{(__bridge NSString *)kAXTrustedCheckOptionPrompt:@YES});
-        }]; return;
-    }
-    NSRunningApplication *finder=[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.finder"].firstObject;
-    if(!finder){NSBeep();return;}
-    [finder activateWithOptions:0];
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
-        BOOL ok=wbFinderConnect(finder.processIdentifier);
-        if(!ok)dispatch_async(dispatch_get_main_queue(),^{NSBeep();});
-    });
-}
+#import "NetworkConnect111.inc"
 -(void)showComputer:(id)sender { [self openDrawer:computerURL() smoke:NO]; }
 -(NSURL *)defaultDrawerURL {
     NSString *path=[NSUserDefaults.standardUserDefaults stringForKey:@"DefaultDrawerFolder"];
@@ -4645,7 +4863,8 @@ static BOOL wbFinderConnect(pid_t pid) {
 static NSString *const wbListerSessionKey=@"FileListerSession";
 static NSString *const wbRestoreListersKey=@"RestoreListersOnLaunch";
 -(NSArray<NSDictionary *> *)listerSessionSnapshot {
-    NSMutableArray *out=[NSMutableArray array];
+    NSMutableArray<NSMutableDictionary *> *out=[NSMutableArray array];
+    NSMutableArray<DrawerPane *> *panes=[NSMutableArray array];
     // Order from back to front so the active lister returns on top.
     for(NSView *view in self.desktop.subviews){
         if(![view isKindOfClass:DrawerPane.class])continue;
@@ -4656,9 +4875,24 @@ static NSString *const wbRestoreListersKey=@"RestoreListersOnLaunch";
         BOOL computer=isComputer(d.directory) || wbIsNetworkBrowseURL(d.directory);
         if(!computer && !d.directory.isFileURL)continue;
         NSRect frame=d.pane.zoomed?d.pane.savedFrame:d.pane.frame;
-        [out addObject:@{@"computer":@(computer),@"path":computer?@"":d.directory.path,
-            @"frame":NSStringFromRect(frame),@"zoomed":@(d.pane.zoomed),
-            @"target":@(d.targetRole),@"sort":d.sortKey?:@"",@"descending":@(d.sortDescending)}];
+        [panes addObject:d.pane];
+        [out addObject:[@{@"computer":@(computer),@"path":computer?@"":d.directory.path,
+            @"frame":NSStringFromRect(frame),@"zoomed":@(d.pane.zoomed),@"compactMinimum":@(d.pane.compactMinimum),
+            @"target":@(d.targetRole),@"sort":d.sortKey?:@"",@"descending":@(d.sortDescending),
+            @"view":d.listingMode==WBListingIcons?@"icons":d.listingMode==WBListingSimple?@"simple":@"details",
+            @"tree":@(d.folderTree.visible),@"treeWidth":@(d.folderTreeWidth)} mutableCopy]];
+    }
+    // Record each actual edge once, by index in this snapshot. Merely touching
+    // windows must never become one group just because a layout was restored.
+    for(NSUInteger i=0;i<panes.count;i++){
+        DrawerPane *pane=panes[i];
+        NSMutableArray<NSNumber *> *peers=[NSMutableArray array];
+        for(NSUInteger j=i+1;j<panes.count;j++){
+            DrawerPane *peer=panes[j];
+            if([pane.groupLinks containsObject:peer] && [peer.groupLinks containsObject:pane] &&
+                wbGroupSnapshotTouching(pane,peer))[peers addObject:@(j)];
+        }
+        if(peers.count)out[i][@"joinedPeers"]=peers;
     }
     return out;
 }
@@ -4682,11 +4916,15 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     if(frame)*frame=f;
     return computer.boolValue?computerURL():[NSURL fileURLWithPath:path isDirectory:YES];
 }
--(void)restoreListerSnapshotEntry:(NSDictionary *)entry URL:(NSURL *)url frame:(NSRect)f owner:(NSObject *)owner {
+-(Desk *)restoreListerSnapshotEntry:(NSDictionary *)entry URL:(NSURL *)url frame:(NSRect)f owner:(NSObject *)owner {
     Desk *desk=[self makeDrawer:url smoke:YES];
     desk.taskLayoutOwner=owner;
     desk.smoke=NO;
-    if(f.size.width<520)desk.pane.compactMinimum=MAX(360,f.size.width);
+    id compact=entry[@"compactMinimum"];
+    CGFloat compactWidth=[compact isKindOfClass:NSNumber.class]?[compact doubleValue]:0;
+    if(isfinite(compactWidth) && compactWidth>=360 && compactWidth<=520 && compactWidth<=f.size.width)
+        desk.pane.compactMinimum=compactWidth;
+    else if(f.size.width<520)desk.pane.compactMinimum=MAX(360,f.size.width);
     desk.pane.frame=f;
     [desk.pane constrain];
     if([entry[@"zoomed"] isKindOfClass:NSNumber.class] && [entry[@"zoomed"] boolValue])[desk.pane toggleZoom];
@@ -4700,21 +4938,55 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
             break;
         }
     }
+    id view=entry[@"view"];
+    if([view isEqual:@"icons"])[desk applyListingMode:WBListingIcons];
+    else if([view isEqual:@"simple"])[desk applyListingMode:WBListingSimple];
     [desk navigate:url remember:NO completion:nil];
+    if([entry[@"tree"] isKindOfClass:NSNumber.class] && [entry[@"tree"] boolValue]){
+        [desk toggleListerFolderTree:nil];
+        id width=entry[@"treeWidth"];
+        if([width isKindOfClass:NSNumber.class] && isfinite([width doubleValue]) && [width doubleValue]>=90){
+            desk.folderTreeWidth=MIN([width doubleValue],MAX(90,NSWidth(desk.pane.bounds)-252));
+            [desk layoutListerFolderTree:nil];
+        }
+    }
+    return desk;
+}
+static void wbRestoreListerSnapshotLinks(NSArray *snapshot, NSArray *panes) {
+    // A missing entry is NSNull; never reindex survivors or consult existing windows.
+    for(NSUInteger i=0;i<panes.count;i++){
+        if(![panes[i] isKindOfClass:DrawerPane.class])continue;
+        id rawPeers=snapshot[i][@"joinedPeers"];
+        if(![rawPeers isKindOfClass:NSArray.class] || [rawPeers count]>63)continue;
+        DrawerPane *pane=panes[i];
+        for(id peerIndex in rawPeers){
+            if(![peerIndex isKindOfClass:NSNumber.class] ||
+                CFGetTypeID((__bridge CFTypeRef)peerIndex)==CFBooleanGetTypeID())continue;
+            double number=[peerIndex doubleValue];
+            if(!isfinite(number) || number<=(double)i || number>=(double)panes.count ||
+                floor(number)!=number)continue;
+            id peer=panes[(NSUInteger)number];
+            if(![peer isKindOfClass:DrawerPane.class])continue;
+            // Keep zoomed members available when unzoomed. If a smaller workspace
+            // split the physical windows, do not manufacture a working link.
+            if(wbGroupSnapshotTouching(pane,peer))wbGroupRecordLink(pane,peer);
+        }
+    }
 }
 -(void)restoreListerSession:(NSArray *)snapshot {
     if(![snapshot isKindOfClass:NSArray.class] || !snapshot.count)return;
-    NSUInteger opened=0;
+    NSMutableArray *panes=[NSMutableArray array];
     for(id raw in snapshot){
-        if(opened>=64)break;
+        if(panes.count>=64)break;
         NSRect frame=NSZeroRect;
         NSURL *url=wbListerSnapshotEntry(raw,&frame);
-        if(!url)continue;
-        [self restoreListerSnapshotEntry:raw URL:url frame:frame owner:nil];
-        ++opened;
+        Desk *desk=url?[self restoreListerSnapshotEntry:raw URL:url frame:frame owner:nil]:nil;
+        [panes addObject:desk.pane ?: NSNull.null];
     }
+    wbRestoreListerSnapshotLinks(snapshot,panes);
 }
 #import "TaskLayouts.inc"
+#import "StarterLayout111.inc"
 #import "RecoveryStartup110.inc"
 -(void)restoreListerSessionIfEnabled:(NSUserDefaults *)defaults {
     if([defaults boolForKey:wbRestoreListersKey])[self restoreListerSession:[defaults arrayForKey:wbListerSessionKey]];
@@ -4801,120 +5073,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     }];
 }
 
--(void)showSettings:(id)sender {
-    NSPanel *sheet=[[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,535,683)
-                   styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    self.settingsPanel=sheet; sheet.title=DL(@"ui.drawerland_settings");
-    NSView *v=sheet.contentView;
-    [self button:DL(@"keys.settings") action:@selector(showShortcutSettings:) frame:NSMakeRect(329,655,185,24) parent:v mask:0];
-    [v addSubview:label(DL(@"locale.language"),17,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,630,140,24))];
-    self.languagePicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,627,339,29) pullsDown:NO];
-    self.languagePicker.accessibilityLabel=DL(@"locale.language");
-    [v addSubview:self.languagePicker];
-    [self fillLanguagePicker:[NSUserDefaults.standardUserDefaults stringForKey:DLLanguageKey]?:DLActiveID?:@"pl"];
-    [self button:DL(@"locale.export") action:@selector(exportLanguageTemplate:) frame:NSMakeRect(22,586,239,30) parent:v mask:0];
-    [self button:DL(@"locale.import") action:@selector(importLanguage:) frame:NSMakeRect(274,586,239,30) parent:v mask:0];
-    self.languageHint=label(DL(@"locale.restart_hint"),11,NSFontWeightRegular,wbThemeColor(WBThemeSettingsSecondary),NSMakeRect(22,555,491,20));
-    [v addSubview:self.languageHint];
-    CGFloat themeY=NSMinY(self.languageHint.frame)-31;
-    [v addSubview:label(DL(@"ui.theme_title"),15,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,themeY,140,24))];
-    self.themePicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,themeY-2,339,29) pullsDown:NO];
-    self.themePicker.accessibilityLabel=DL(@"ui.theme_title");
-    NSString *theme=wbThemeChoice(NSUserDefaults.standardUserDefaults);
-    for(NSArray<NSString *> *pair in @[@[@"system",DL(@"ui.theme_follow_system")],@[@"light",DL(@"ui.theme_light")],@[@"dark",DL(@"ui.theme_dark")]]){
-        [self.themePicker addItemWithTitle:pair[1]];
-        self.themePicker.lastItem.representedObject=pair[0];
-        if([pair[0] isEqualToString:theme])[self.themePicker selectItem:self.themePicker.lastItem];
-    }
-    [v addSubview:self.themePicker];
-    CGFloat sortY=themeY-36;
-    [v addSubview:label(DL(@"ui.lister_sorting"),15,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,sortY,140,24))];
-    self.listerSortPicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,sortY-2,339,29) pullsDown:NO];
-    self.listerSortPicker.accessibilityLabel=DL(@"ui.lister_sorting");
-    [self.listerSortPicker addItemWithTitle:DL(@"ui.lister_folders_first")];
-    [self.listerSortPicker addItemWithTitle:DL(@"ui.lister_folders_mixed")];
-    [self.listerSortPicker selectItemAtIndex:[NSUserDefaults.standardUserDefaults boolForKey:wbMixedSortKey]?1:0];
-    [v addSubview:self.listerSortPicker];
-    CGFloat fontY=sortY-36;
-    NSString *fontLabel=DL(@"ui.lister_list_font");
-    [v addSubview:label(fontLabel,14,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,fontY,150,24))];
-    NSUserDefaults *textDefaults=NSUserDefaults.standardUserDefaults;
-    self.listerFontFamilyPicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(174,fontY-1,339,28) pullsDown:NO];
-    self.listerFontFamilyPicker.accessibilityLabel=fontLabel;
-    [self.listerFontFamilyPicker addItemWithTitle:DL(@"ui.lister_system_font")];
-    self.listerFontFamilyPicker.lastItem.representedObject=@"";
-    NSString *chosenFamily=wbListerFontFamily(textDefaults);
-    for(NSString *family in [NSFontManager.sharedFontManager.availableFontFamilies sortedArrayUsingSelector:@selector(localizedStandardCompare:)]){
-        [self.listerFontFamilyPicker addItemWithTitle:family];
-        self.listerFontFamilyPicker.lastItem.representedObject=family;
-        if([family isEqualToString:chosenFamily])[self.listerFontFamilyPicker selectItem:self.listerFontFamilyPicker.lastItem];
-    }
-    [v addSubview:self.listerFontFamilyPicker];
-    [v addSubview:label(DL(@"ui.default_lister"),17,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,388,440,24))];
-    [v addSubview:label(DL(@"ui.size_width_height"),13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(22,344,167,20))];
-    self.widthField=[[NSTextField alloc] initWithFrame:NSMakeRect(197,342,73,24)];
-    self.heightField=[[NSTextField alloc] initWithFrame:NSMakeRect(292,342,73,24)];
-    NSSize size=[self defaultDrawerSize];
-    self.widthField.integerValue=size.width>0?size.width:695;
-    self.heightField.integerValue=size.height>0?size.height:465;
-    [self.widthField setAccessibilityLabel:DL(@"ui.width")]; [self.heightField setAccessibilityLabel:DL(@"ui.height")];
-    [v addSubview:self.widthField]; [v addSubview:self.heightField];
-    [v addSubview:label(@"×",13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(278,346,15,20))];
-    [v addSubview:label(DL(@"ui.open_when_double_clicking_the_desktop_or_pressing_n"),13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(22,309,430,23))];
-    self.settingsPath=[self defaultDrawerURL].isFileURL?[self defaultDrawerURL].path:nil;
-    self.settingsPathLabel=label(@"",13,NSFontWeightRegular,wbThemeColor(WBThemeInk),NSMakeRect(22,278,440,21));
-    [v addSubview:self.settingsPathLabel]; [self refreshSettingsPath];
-    [self button:DL(@"ui.choose_folder") action:@selector(pickDefaultDrawer:) frame:NSMakeRect(22,246,144,28) parent:v mask:0];
-    [self button:DL(@"ui.mac_drives") action:@selector(resetDefaultDrawer:) frame:NSMakeRect(172,246,130,28) parent:v mask:0];
-    [v addSubview:label(DL(@"ui.visible_drawers_0_64"),13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(22,210,200,22))];
-    self.drawerCountField=[[NSTextField alloc] initWithFrame:NSMakeRect(232,208,58,24)];
-    self.drawerCountField.integerValue=[self drawerCount];
-    [self.drawerCountField setAccessibilityLabel:DL(@"ui.number_of_visible_drawers")];
-    [v addSubview:self.drawerCountField];
-    NSString *layoutCountTitle=DL(@"task.visible");
-    [v addSubview:label(layoutCountTitle,13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(309,210,137,22))];
-    self.taskLayoutCountPicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(447,205,66,29) pullsDown:NO];
-    self.taskLayoutCountPicker.accessibilityLabel=layoutCountTitle;
-    for(NSInteger n=wbTaskLayoutMin;n<=wbTaskLayoutMax;n++){
-        [self.taskLayoutCountPicker addItemWithTitle:@(n).stringValue];
-        self.taskLayoutCountPicker.lastItem.tag=n;
-    }
-    [self.taskLayoutCountPicker selectItemWithTag:[self taskLayoutCount]];
-    [v addSubview:self.taskLayoutCountPicker];
-    self.restoreListersCheck=[NSButton checkboxWithTitle:DL(@"ui.reopen_listers_on_launch") target:nil action:NULL];
-    self.restoreListersCheck.frame=NSMakeRect(22,166,442,22);
-    self.restoreListersCheck.state=[NSUserDefaults.standardUserDefaults boolForKey:wbRestoreListersKey]?NSControlStateValueOn:NSControlStateValueOff;
-    self.restoreListersCheck.toolTip=DL(@"ui.restore_lister_folders_positions_and_sizes_from_the_previous_sessi");
-    [v addSubview:self.restoreListersCheck];
-    [v addSubview:label(DL(@"ui.lister_hints"),15,NSFontWeightBold,wbThemeColor(WBThemeInk),NSMakeRect(22,134,490,22))];
-    NSUserDefaults *hintDefaults=NSUserDefaults.standardUserDefaults;
-    self.listerActionHintsCheck=[NSButton checkboxWithTitle:DL(@"ui.lister_action_tooltips") target:nil action:NULL];
-    self.listerActionHintsCheck.frame=NSMakeRect(22,106,491,22);
-    self.listerActionHintsCheck.state=wbListerHintsEnabled(hintDefaults,wbListerActionHintsKey)?NSControlStateValueOn:NSControlStateValueOff;
-    [v addSubview:self.listerActionHintsCheck];
-    self.listerDriveHintsCheck=[NSButton checkboxWithTitle:DL(@"ui.lister_drive_tooltips") target:nil action:NULL];
-    self.listerDriveHintsCheck.frame=NSMakeRect(22,80,491,22);
-    self.listerDriveHintsCheck.state=wbListerHintsEnabled(hintDefaults,wbListerDriveHintsKey)?NSControlStateValueOn:NSControlStateValueOff;
-    [v addSubview:self.listerDriveHintsCheck];
-    [v addSubview:label(DL(@"ui.drag_spring_delay"),13,NSFontWeightMedium,wbThemeColor(WBThemeInk),NSMakeRect(22,44,348,22))];
-    self.dragSpringDelayPicker=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(380,41,133,29) pullsDown:NO];
-    self.dragSpringDelayPicker.accessibilityLabel=DL(@"ui.drag_spring_delay");
-    NSTimeInterval currentDelay=wbDragSpringDelay(NSUserDefaults.standardUserDefaults);
-    for(NSNumber *delay in wbDragSpringDelays()) {
-        NSString *seconds=[NSNumberFormatter localizedStringFromNumber:delay numberStyle:NSNumberFormatterDecimalStyle];
-        [self.dragSpringDelayPicker addItemWithTitle:[seconds stringByAppendingString:@" s"]];
-        self.dragSpringDelayPicker.lastItem.representedObject=delay;
-        if(delay.doubleValue==currentDelay)[self.dragSpringDelayPicker selectItem:self.dragSpringDelayPicker.lastItem];
-    }
-    [v addSubview:self.dragSpringDelayPicker];
-    self.settingsHint=label(@"",11,NSFontWeightMedium,wbThemeColor(WBThemeSettingsError),NSMakeRect(22,19,250,18)); [v addSubview:self.settingsHint];
-    [self button:DL(@"ui.cancel") action:@selector(cancelSettings:) frame:NSMakeRect(284,13,80,30) parent:v mask:0];
-    NSButton *save=[self button:DL(@"ui.save") action:@selector(saveSettings:) frame:NSMakeRect(371,13,95,30) parent:v mask:0];
-    save.keyEquivalent=@"\r";
-    [self.window beginSheet:sheet completionHandler:^(NSModalResponse result){
-        self.settingsPanel=nil; self.listerFontFamilyPicker=nil; self.listerSortPicker=nil; self.dragSpringDelayPicker=nil; self.languagePicker=nil; self.themePicker=nil; self.languageHint=nil; self.restoreListersCheck=nil; self.listerActionHintsCheck=nil; self.listerDriveHintsCheck=nil; self.drawerCountField=nil; self.taskLayoutCountPicker=nil; self.widthField=nil; self.heightField=nil; self.settingsPathLabel=nil; self.settingsHint=nil;
-    }];
-}
+#import "SettingsErgonomy111.inc"
 -(void)refreshSettingsPath {
     self.settingsPathLabel.stringValue=self.settingsPath.length?self.settingsPath:DL(@"ui.this_mac_s_drives");
     self.settingsPathLabel.toolTip=self.settingsPath;
@@ -4929,15 +5088,19 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
 -(void)resetDefaultDrawer:(id)sender { self.settingsPath=nil; [self refreshSettingsPath]; }
 -(void)cancelSettings:(id)sender { [self.window endSheet:self.settingsPanel returnCode:NSModalResponseCancel]; }
 -(void)saveSettings:(id)sender {
+    if(![self.settingsPanel makeFirstResponder:nil])return;
     NSInteger w=self.widthField.integerValue,h=self.heightField.integerValue;
     if(w<520||w>8000||h<260||h>8000){self.settingsHint.stringValue=DL(@"ui.min_520_260_max_8000_8000");return;}
-    NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
-    NSString *count=self.drawerCountField.stringValue;
-    NSScanner *number=[NSScanner scannerWithString:count]; NSInteger slotCount;
-    if(![number scanInteger:&slotCount] || !number.isAtEnd || slotCount<0 || slotCount>64){
-        self.settingsHint.stringValue=DL(@"ui.drawer_count_must_be_between_0_and_64"); return;
+    NSUserDefaults *d=[self settingsDefaults111];
+    NSInteger slotCount=0,layoutCount=0;
+    if(!wbReadSettingsCount111(self.drawerCountField.stringValue,0,64,&slotCount)){
+        [self failSettingsCount111:self.drawerCountField message:DL(@"ui.drawer_count_must_be_between_0_and_64")];return;
+    }
+    if(!wbReadSettingsCount111(self.taskLayoutCountField.stringValue,wbTaskLayoutMin,wbTaskLayoutMax,&layoutCount)){
+        [self failSettingsCount111:self.taskLayoutCountField message:DL(@"task.count_invalid111")];return;
     }
     [d setBool:self.restoreListersCheck.state==NSControlStateValueOn forKey:wbRestoreListersKey];
+    [[self taskLayoutDefaults] setBool:self.showStarterLayoutCheck.state==NSControlStateValueOn forKey:wbShowStarterLayoutKey];
     [d setBool:self.listerActionHintsCheck.state==NSControlStateValueOn forKey:wbListerActionHintsKey];
     [d setBool:self.listerDriveHintsCheck.state==NSControlStateValueOn forKey:wbListerDriveHintsKey];
     [d setObject:self.dragSpringDelayPicker.selectedItem.representedObject ?: @0.5 forKey:wbDragSpringDelayKey];
@@ -4952,15 +5115,13 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
         if(sortChanged)[desk replaceRowsPreservingContext:[desk orderedRows:desk.items]];
     }
     [d setInteger:slotCount forKey:@"VisibleDrawers"];
-    if(self.taskLayoutCountPicker.selectedItem)
-        [[self taskLayoutDefaults] setInteger:self.taskLayoutCountPicker.selectedItem.tag forKey:wbTaskLayoutCountKey];
+    [[self taskLayoutDefaults] setInteger:layoutCount forKey:wbTaskLayoutCountKey];
     [self layoutSidebar];
     [d setInteger:w forKey:@"DefaultDrawerWidth"]; [d setInteger:h forKey:@"DefaultDrawerHeight"];
     [d setObject:self.settingsPath?:@"" forKey:@"DefaultDrawerFolder"];
     NSString *chosen=self.languagePicker.selectedItem.representedObject?:@"pl";
     [d setObject:chosen forKey:DLLanguageKey];
-    [d setObject:self.themePicker.selectedItem.representedObject?:@"system" forKey:wbThemeDefaultKey];
-    wbThemeApplyChoice(d);
+    [self refreshAppearanceWindows];
     [self.window endSheet:self.settingsPanel returnCode:NSModalResponseOK];
     if(![chosen isEqualToString:DLActiveID]){
         dispatch_async(dispatch_get_main_queue(),^{
@@ -5003,6 +5164,9 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     [viewMenu addItemWithTitle:DL(@"ui.get_info") action:@selector(showActiveProperties:) keyEquivalent:@"i"].target=self;
 }
 -(void)focusPathActive:(id)sender { [self.active focusPath:nil]; }
+-(void)cloneActive111:(id)sender { [self.active cloneHere:sender]; }
+-(void)cloneParentActive111:(id)sender { [self.active cloneParent:sender]; }
+-(void)compareActive111:(id)sender { if(self.active.compareButton.enabled)[self.active compareFromButton:self.active.compareButton]; }
 -(void)saveDefaultLister:(id)sender {
     Desk *d=self.active;if(!d || !d.directory){NSBeep();return;}
     NSRect f=d.pane.zoomed?d.pane.savedFrame:d.pane.frame;
@@ -5025,7 +5189,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     Desk *a=self.pairA,*b=self.pairB;
     if(!a || !b)return;
     CGFloat x=184,low=[self safeDesktopBottom];
-    CGFloat w=NSWidth(self.desktop.bounds)-dockReserve-x,h=NSHeight(self.desktop.bounds)-52-low;
+    CGFloat w=NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop)-x,h=NSHeight(self.desktop.bounds)-52-low;
     if(w>=720 && h>=260){
         CGFloat half=floor(w/2);
         a.pane.compactMinimum=b.pane.compactMinimum=360;
@@ -5045,7 +5209,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     if(component.count!=2 || ![component containsObject:a.pane] || ![component containsObject:b.pane])return NO;
     NSRect combined=NSUnionRect(a.pane.frame,b.pane.frame);
     return fabs(NSMinX(combined)-184)<.75 && fabs(NSMinY(combined)-[self safeDesktopBottom])<.75 &&
-        fabs(NSMaxX(combined)-(NSWidth(self.desktop.bounds)-dockReserve))<.75 &&
+        fabs(NSMaxX(combined)-(NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop)))<.75 &&
         fabs(NSMaxY(combined)-(NSHeight(self.desktop.bounds)-52))<.75;
 }
 -(BOOL)closeLinkedListersFrom:(Desk *)source {
@@ -5064,7 +5228,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
 -(void)togglePair:(id)sender {
     if([self closeLinkedListersFrom:self.pairA])return;
     if(self.pairA || self.pairB)[self endPair];
-    CGFloat w=NSWidth(self.desktop.bounds)-dockReserve-184,h=NSHeight(self.desktop.bounds)-52-[self safeDesktopBottom];
+    CGFloat w=NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop)-184,h=NSHeight(self.desktop.bounds)-52-[self safeDesktopBottom];
     if(!((w>=720 && h>=260)||(w>=520 && h>=520))){
         NSAlert *a=[NSAlert new];a.messageText=DL(@"ui.make_the_drawerland_window_larger");a.informativeText=DL(@"ui.two_listers_need_room_side_by_side_or_one_above_the_other");
         [a beginSheetModalForWindow:self.window completionHandler:nil];return;
@@ -5087,7 +5251,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
 }
 -(void)openThreeListers:(id)sender {
     const CGFloat left=184, bottom=[self safeDesktopBottom], minimum=360;
-    const CGFloat width=NSWidth(self.desktop.bounds)-dockReserve-left;
+    const CGFloat width=NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop)-left;
     const CGFloat height=NSHeight(self.desktop.bounds)-52-bottom;
     if(width<3*minimum || height<260){[self showThreeListersNoRoom];return;}
     NSURL *seed=self.active.directory?:[self defaultDrawerURL];
@@ -5117,7 +5281,7 @@ static NSURL *wbListerSnapshotEntry(id raw,NSRect *frame) {
     Desk *clone=[self makeDrawer:destination smoke:NO];
     // Whenever there's room, place the new lister next to the original without moving it.
     NSRect old=source.pane.frame, next=clone.pane.frame;
-    CGFloat right=NSWidth(self.desktop.bounds)-dockReserve;
+    CGFloat right=NSWidth(self.desktop.bounds)-wbListerRightReserve(self.desktop);
     if(NSMaxX(old)+NSWidth(next)<=right){next.origin.x=NSMaxX(old);next.origin.y=NSMaxY(old)-NSHeight(next);}
     else if(NSMinX(old)-NSWidth(next)>=184){next.origin.x=NSMinX(old)-NSWidth(next);next.origin.y=NSMaxY(old)-NSHeight(next);}
     else if(fabs(NSMinX(old)-NSMinX(next))<2 && fabs(NSMinY(old)-NSMinY(next))<2){next.origin.x+=24;next.origin.y-=24;}
@@ -5294,6 +5458,11 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
 -(void)showLastTransferReport:(id)sender { wbReopenTransferReport(self.window); }
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
     if(item.action==@selector(showLastTransferReport:))return wbHasTransferReport();
+    if(item.action==@selector(selectTheme111:) || item.action==@selector(changeSystemPanel111:))return self.window && !self.window.attachedSheet;
+    if(item.action==@selector(toggleDesktopFill:) || item.action==@selector(toggleMainWindowButtons111:))
+        return self.window && !self.window.attachedSheet && ![self mainWindowNativeFullscreen111] && !self.nativeFullscreenTransition111;
+    if(item.action==@selector(cloneActive111:) || item.action==@selector(cloneParentActive111:))return self.active!=nil;
+    if(item.action==@selector(compareActive111:))return self.active.compareButton.enabled;
     if(item.action==@selector(shortcutRequestsMenu:))return [self canUseShortcut:item.representedObject];
     if(item.action==@selector(goBackActive:))return self.active.history.count>0;
     if(item.action==@selector(goForwardActive:))return self.active.forwardHistory.count>0;
@@ -5379,6 +5548,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     CGFloat y=[self safeDesktopBottom];
     if(self.taskLayoutDock) [self layoutTaskLayoutDock];
     else self.sidebarScroll.frame=NSMakeRect(2,y,179,MAX(100,NSHeight(self.desktop.bounds)-51-y));
+    [self layoutDisplayStatus];
     [self layoutShortcutCheat];
     for(Desk *d in self.drawers){d.pane.safeBottom=y; [d.pane constrain];}
 
@@ -5391,39 +5561,48 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     NSRect screenFrame=screen.frame, safe=screen.visibleFrame;
     NSRect target=NSMakeRect(NSMinX(safe),NSMinY(screenFrame),NSWidth(safe),NSMaxY(safe)-NSMinY(screenFrame));
     self.window.underDock=YES;
-    if(self.window.styleMask!=NSWindowStyleMaskBorderless)self.window.styleMask=NSWindowStyleMaskBorderless;
+    [self applyMainWindowStyle111ForFill:YES];
     if(!NSEqualRects(self.window.frame,target))[self.window setFrame:target display:YES animate:NO];
     self.adjustingDesktop=NO;
     [self layoutDesktopSafety]; [self syncDock:nil];
 }
 -(void)toggleDesktopFill:(id)sender {
-    if(self.window.styleMask & NSWindowStyleMaskFullScreen)return;
+    if([self mainWindowNativeFullscreen111] || self.nativeFullscreenTransition111 || self.window.attachedSheet)return;
+    if(!self.fillDesktopEnabled)[self rememberOrdinaryFrame111];
     self.fillDesktopEnabled=!self.fillDesktopEnabled;
-    [NSUserDefaults.standardUserDefaults setBool:self.fillDesktopEnabled forKey:@"FillDesktop"];
-    self.fillDesktopMenu.state=self.fillDesktopEnabled?NSControlStateValueOn:NSControlStateValueOff;
-    if(self.fillDesktopEnabled){ self.savedDesktopFrame=self.window.frame; [self fitDesktop]; }
-    else {
-        self.window.underDock=NO;
-        self.window.styleMask=self.ordinaryStyle;
-        if(!NSIsEmptyRect(self.savedDesktopFrame))[self.window setFrame:self.savedDesktopFrame display:YES animate:NO];
-        [self layoutDesktopSafety]; [self syncDock:nil];
-    }
+    [[self displaySettingsDefaults] setBool:self.fillDesktopEnabled forKey:@"FillDesktop"];
+    [self updateMainWindowMenu111];
+    if(self.fillDesktopEnabled)[self fitDesktop];
+    else [self restoreOrdinaryWindow111];
 }
 -(void)screenParametersChanged:(NSNotification *)n {
-    [self fitDesktop]; [self layoutDesktopSafety]; [self syncDock:n];
+    if(!self.nativeFullscreenTransition111)[self fitDesktop];
+    [self layoutDesktopSafety]; [self syncDock:n];
 }
+#import "DockControls111.inc"
 -(NSRect)dockRectInDesktop {
     CGFloat w=NSWidth(self.desktop.bounds), h=NSHeight(self.desktop.bounds);
     CGFloat avail=MAX(52,h-52-[self safeDesktopBottom]);
-    CGFloat height=MIN(avail,MAX(52,NSHeight(self.dock.frame)+2));
+    CGFloat height=MIN(MAX(2*wbDockControlHeight,avail),MAX(2*wbDockControlHeight,NSHeight(self.dock.frame)+2*wbDockControlHeight));
     return NSMakeRect(w-dockRailWidth-8,h-52-height,dockRailWidth,height);
+}
+-(void)keepProgramsOverlayOnTop111 {
+    if(self.dockContainer && !self.dockContainer.hidden && self.dockContainer.superview==self.desktop &&
+       wbListerRightReserve(self.desktop)==wbProgramOverlayGutter && self.dockContainer!=self.desktop.subviews.lastObject)
+        [self.desktop addSubview:self.dockContainer positioned:NSWindowAbove relativeTo:nil];
 }
 -(void)syncDock:(NSNotification *)n {
     if(!self.dockScroll || !self.desktop)return;
+    if(!self.dockContainer)[self buildDockControls111];
     BOOL nativeFull=(self.window.styleMask & NSWindowStyleMaskFullScreen)!=0;
     BOOL floatHere=self.floatingDockEnabled && !nativeFull && !self.dockSuspended &&
                    !NSApp.hidden && self.window.isVisible && !self.window.isMiniaturized && self.window.isOnActiveSpace;
-    if(floatHere) {
+    BOOL hidden=[[self displayPreferences][@"autoHide"] boolValue] && !self.dockIsHovered;
+    self.dockContainer.hidden=hidden;
+    self.dockScroll.hidden=hidden;
+    self.dockAutoHideCheck.state=[[self displayPreferences][@"autoHide"] boolValue]?NSControlStateValueOn:NSControlStateValueOff;
+    self.dockPinCheck.state=self.floatingDockEnabled?NSControlStateValueOn:NSControlStateValueOff;
+    if(floatHere && !hidden) {
         if(!self.floatingDock)[self buildFloatingDock];
         NSRect rect=[self.window convertRectToScreen:[self dockRectInDesktop]];
         CGFloat width=NSWidth(rect);
@@ -5434,23 +5613,24 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
             rect.origin.y=MAX(NSMinY(live)+3,MIN(rect.origin.y,NSMaxY(live)-NSHeight(rect)-3));
         }
         if(!NSEqualRects(self.floatingDock.frame,rect))[self.floatingDock setFrame:rect display:NO];
-        if(self.dockScroll.superview!=self.floatingDock.contentView){
-            [self.dockScroll removeFromSuperview]; [self.floatingDock.contentView addSubview:self.dockScroll];
+        if(self.dockContainer.superview!=self.floatingDock.contentView){
+            [self.dockContainer removeFromSuperview]; [self.floatingDock.contentView addSubview:self.dockContainer];
         }
-        self.dockScroll.frame=self.floatingDock.contentView.bounds;
+        self.dockContainer.frame=self.floatingDock.contentView.bounds;
         if(!self.floatingDock.isVisible)[self.floatingDock orderFrontRegardless];
     } else {
         if(self.floatingDock.isVisible)[self.floatingDock orderOut:nil];
-        if(self.dockScroll.superview!=self.desktop){
-            [self.dockScroll removeFromSuperview]; [self.desktop addSubview:self.dockScroll];
+        if(self.dockContainer.superview!=self.desktop){
+            [self.dockContainer removeFromSuperview]; [self.desktop addSubview:self.dockContainer];
         }
-        self.dockScroll.frame=[self dockRectInDesktop];
+        self.dockContainer.frame=[self dockRectInDesktop];
+        [self keepProgramsOverlayOnTop111];
     }
-    self.floatingDockMenu.state=self.floatingDockEnabled?NSControlStateValueOn:NSControlStateValueOff;
+    [self fitDockControls111];
 }
 -(void)toggleFloatingDock:(id)sender {
-    self.floatingDockEnabled=!self.floatingDockEnabled;
-    [NSUserDefaults.standardUserDefaults setBool:self.floatingDockEnabled forKey:@"FloatingDock"];
+    self.floatingDockEnabled=[sender isKindOfClass:NSButton.class]?[(NSButton *)sender state]==NSControlStateValueOn:!self.floatingDockEnabled;
+    [[self displaySettingsDefaults] setBool:self.floatingDockEnabled forKey:@"FloatingDock"];
     [self syncDock:nil];
 }
 -(void)windowDidMove:(NSNotification *)n { [self layoutDesktopSafety]; [self syncDock:n]; }
@@ -5458,12 +5638,34 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
 -(void)windowDidMiniaturize:(NSNotification *)n { [self syncDock:n]; }
 -(void)windowDidDeminiaturize:(NSNotification *)n { [self syncDock:n]; }
 -(void)windowDidBecomeKey:(NSNotification *)n { [self syncDock:n]; }
--(void)windowWillEnterFullScreen:(NSNotification *)n { self.window.underDock=NO; self.dockSuspended=YES; [self layoutDesktopSafety]; [self syncDock:n]; }
--(void)windowDidEnterFullScreen:(NSNotification *)n { self.dockSuspended=NO; [self syncDock:n]; }
--(void)windowDidExitFullScreen:(NSNotification *)n { self.dockSuspended=NO; [self screenParametersChanged:n]; }
+-(void)windowWillEnterFullScreen:(NSNotification *)n {
+    if(!self.nativeFullscreenTransition111 && !self.fillDesktopEnabled)[self rememberOrdinaryFrame111];
+    self.nativeFullscreenTransition111=YES;
+    self.window.underDock=NO; self.dockSuspended=YES; [self layoutDesktopSafety]; [self syncDock:n];
+}
+-(void)windowDidEnterFullScreen:(NSNotification *)n {
+    self.nativeFullscreenTransition111=NO;
+    self.dockSuspended=NO; [self syncDock:n];
+}
+-(void)windowWillExitFullScreen:(NSNotification *)n { self.nativeFullscreenTransition111=YES; }
+-(void)windowDidExitFullScreen:(NSNotification *)n {
+    self.nativeFullscreenTransition111=NO;
+    self.dockSuspended=NO;
+    if(!self.fillDesktopEnabled)[self restoreOrdinaryWindow111];
+    [self screenParametersChanged:n];
+}
+-(void)windowDidFailToEnterFullScreen:(NSWindow *)window {
+    self.nativeFullscreenTransition111=NO; self.dockSuspended=NO;
+    if(self.fillDesktopEnabled)[self fitDesktop];else [self restoreOrdinaryWindow111];
+}
+-(void)windowDidFailToExitFullScreen:(NSWindow *)window { self.nativeFullscreenTransition111=NO; self.dockSuspended=NO; }
 -(void)windowWillBeginSheet:(NSNotification *)n { self.dockSuspended=YES; [self syncDock:n]; }
 -(void)windowDidEndSheet:(NSNotification *)n { self.dockSuspended=NO; [self syncDock:n]; }
--(void)windowWillClose:(NSNotification *)n { if(n.object==self.window)[self.floatingDock orderOut:nil]; }
+-(void)windowWillClose:(NSNotification *)n {
+    if(n.object!=self.window)return;
+    [self.floatingDock orderOut:nil];
+    [self.dockHoverTimer invalidate];self.dockHoverTimer=nil;
+}
 
 
 -(void)scanSharedFolders:(NSTimer *)timer {
@@ -5537,7 +5739,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     });
 }
 -(void)applicationDidFinishLaunching:(NSNotification *)note {
-    wbThemeApplyChoice(NSUserDefaults.standardUserDefaults);
+    wbThemeApplyChoice([self displaySettingsDefaults]);
     self.drawers=[NSMutableArray array]; folderCache=[NSCache new]; folderCache.countLimit=64; folderCache.totalCostLimit=90000;
     wbRecentPaths=[NSMutableOrderedSet orderedSet]; wbMountedShares=wbNetworkMounts()?:@{};
     self.shareScanned=[NSMutableDictionary dictionary];
@@ -5568,12 +5770,15 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     copyQueue=dispatch_queue_create("local.filelister.community.copy",DISPATCH_QUEUE_SERIAL);
     NSNumber *dockSetting=[NSUserDefaults.standardUserDefaults objectForKey:@"FloatingDock"];
     self.floatingDockEnabled=dockSetting==nil || dockSetting.boolValue;
-    NSNumber *fill=[NSUserDefaults.standardUserDefaults objectForKey:@"FillDesktop"];
+    NSNumber *fill=[[self displaySettingsDefaults] objectForKey:@"FillDesktop"];
     self.fillDesktopEnabled=fill==nil || fill.boolValue;
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     NSMenu *main=[NSMenu new];
+    NSString *actionsTitle=DL(@"ui.actions111");
+    NSMenuItem *actions=[[NSMenuItem alloc] initWithTitle:actionsTitle action:nil keyEquivalent:@""];
+    actions.submenu=[[NSMenu alloc] initWithTitle:actionsTitle];
     NSMenuItem *app=[NSMenuItem new], *view=[[NSMenuItem alloc] initWithTitle:DL(@"ui.view") action:nil keyEquivalent:@""];
-    [main addItem:app]; [main addItem:view];
+    [main addItem:app]; [main addItem:view]; [main addItem:actions];
     app.submenu=[[NSMenu alloc] initWithTitle:@"DrawerLand"];
     [app.submenu addItemWithTitle:DL(@"ui.settings") action:@selector(showSettings:) keyEquivalent:@","].target=self;
     WBAddUpdateMenuItem(app.submenu);
@@ -5583,17 +5788,16 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     view.submenu=[[NSMenu alloc] initWithTitle:DL(@"ui.view")];
     NSMenuItem *full=[view.submenu addItemWithTitle:DL(@"ui.full_screen") action:@selector(fullscreen:) keyEquivalent:@"f"];
     full.target=self; full.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagControl;
-    self.floatingDockMenu=[view.submenu addItemWithTitle:DL(@"ui.floating_app_bar") action:@selector(toggleFloatingDock:) keyEquivalent:@""];
-    self.floatingDockMenu.target=self;
-    self.fillDesktopMenu=[view.submenu addItemWithTitle:DL(@"ui.extend_desktop_to_bottom_of_screen") action:@selector(toggleDesktopFill:) keyEquivalent:@""];
-    self.fillDesktopMenu.target=self; self.fillDesktopMenu.state=self.fillDesktopEnabled?NSControlStateValueOn:NSControlStateValueOff;
-    [view.submenu addItemWithTitle:DL(@"ui.refresh") action:@selector(reload:) keyEquivalent:@"r"].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.set_work_folder") action:@selector(chooseWork:) keyEquivalent:@""].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.this_mac_s_drives") action:@selector(showComputer:) keyEquivalent:@""].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.connect_to_server") action:@selector(connectToServer:) keyEquivalent:@"k"].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.new_lister") action:@selector(newComputer:) keyEquivalent:@"n"].target=self;
-    [self addListerNavigationMenuItems:view.submenu];
-    NSMenuItem *copy=[view.submenu addItemWithTitle:DL(@"ui.copy_path") action:@selector(copyPathActive:) keyEquivalent:@"c"];
+    [self addMainWindowItems111:view.submenu];
+    [self addThemeMenu111:view.submenu];
+    [self addSystemMenu111:view.submenu];
+    [actions.submenu addItemWithTitle:DL(@"ui.refresh") action:@selector(reload:) keyEquivalent:@"r"].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.set_work_folder") action:@selector(chooseWork:) keyEquivalent:@""].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.this_mac_s_drives") action:@selector(showComputer:) keyEquivalent:@""].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.connect_to_server") action:@selector(connectToServer:) keyEquivalent:@"k"].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.new_lister") action:@selector(newComputer:) keyEquivalent:@"n"].target=self;
+    [self addListerNavigationMenuItems:actions.submenu];
+    NSMenuItem *copy=[actions.submenu addItemWithTitle:DL(@"ui.copy_path") action:@selector(copyPathActive:) keyEquivalent:@"c"];
     copy.target=self; copy.keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagOption;
     NSMenuItem *edit=[[NSMenuItem alloc] initWithTitle:DL(@"ui.edit") action:nil keyEquivalent:@""];
     [main insertItem:edit atIndex:1]; edit.submenu=[[NSMenu alloc] initWithTitle:DL(@"ui.edit")];
@@ -5603,11 +5807,17 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     [edit.submenu addItemWithTitle:DL(@"ui.copy") action:@selector(copy:) keyEquivalent:@"c"];
     [edit.submenu addItemWithTitle:DL(@"ui.paste") action:@selector(paste:) keyEquivalent:@"v"];
     [edit.submenu addItemWithTitle:DL(@"ui.select_all") action:@selector(selectAll:) keyEquivalent:@"a"];
-    [view.submenu addItemWithTitle:DL(@"ui.quick_look") action:@selector(previewActive:) keyEquivalent:@"y"].target=self;
-    [view.submenu addItemWithTitle:DL(@"ui.save_as_default_lister") action:@selector(saveDefaultLister:) keyEquivalent:@""].target=self;
-    self.pairMenu=[self addShortcutAction:@"pair" toMenu:view.submenu];
-    [self addShortcutAction:@"three" toMenu:view.submenu];
+    [actions.submenu addItemWithTitle:DL(@"ui.quick_look") action:@selector(previewActive:) keyEquivalent:@"y"].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.save_as_default_lister") action:@selector(saveDefaultLister:) keyEquivalent:@""].target=self;
+    self.pairMenu=[self addShortcutAction:@"pair" toMenu:actions.submenu];
+    [self addShortcutAction:@"three" toMenu:actions.submenu];
+    [actions.submenu addItem:NSMenuItem.separatorItem];
+    [actions.submenu addItemWithTitle:DL(@"ui.clone111") action:@selector(cloneActive111:) keyEquivalent:@""].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.clone_parent111") action:@selector(cloneParentActive111:) keyEquivalent:@""].target=self;
+    [actions.submenu addItemWithTitle:DL(@"ui.compare111") action:@selector(compareActive111:) keyEquivalent:@""].target=self;
     [edit.submenu addItemWithTitle:DL(@"ui.copy_to_other_lister") action:@selector(copyToPairedLister:) keyEquivalent:@""].target=self;
+    [self addShortcutAction:@"downloads" toMenu:actions.submenu];
+    [self addShortcutAction:@"role" toMenu:actions.submenu];
     [self addShortcutEntriesToView:view.submenu edit:edit.submenu];
     NSApp.mainMenu=main;
 
@@ -5621,12 +5831,16 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     self.window.collectionBehavior=NSWindowCollectionBehaviorFullScreenPrimary;
     DesktopSurface *desktop=[[DesktopSurface alloc] initWithFrame:NSMakeRect(0,0,w,h)];
     self.desktop=desktop; self.window.contentView=desktop; wbThemePaint(desktop,wbThemeColor(WBThemeDesktop),NO);
+    desktop.wallpaperOpacity=wbSavedWallpaperOpacity([self displayPreferences]);
+    NSString *wallpaper=[self displayPreferences][@"wallpaper"];
+    if([wallpaper isKindOfClass:NSString.class] && wallpaper.length)
+        desktop.desktopWallpaper=wbLoadDesktopWallpaper(wallpaper);
 
     NSView *bar=[[NSView alloc] initWithFrame:NSMakeRect(0,h-46,w,46)];
     bar.autoresizingMask=NSViewWidthSizable|NSViewMinYMargin;
     wbThemePaint(bar,navy,NO); [desktop addSubview:bar];
     [bar addSubview:label(desktopTitle,19,NSFontWeightBold,NSColor.whiteColor,NSMakeRect(18,12,175,25))];
-    NSTextField *ver=label([NSString stringWithFormat:@"%@  /  Mac",[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@"1.1.0"],12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
+    NSTextField *ver=label([NSString stringWithFormat:@"%@  /  Mac",[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@"1.1.1"],12,NSFontWeightMedium,NSColor.whiteColor,NSMakeRect(w-88,15,76,16));
     ver.autoresizingMask=NSViewMinXMargin; [bar addSubview:ver];
 
     self.sidebarScroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(2,dockTop,179,h-51-dockTop)];
@@ -5639,6 +5853,10 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     __weak WorkbenchApp *weakSelf=self;
     desktop.openComputer=^(NSPoint p){[weakSelf newDrawerUnderMouse:p];};
     desktop.clearLauncherStack=^{[weakSelf.launcherWindowIDs removeAllObjects];};
+    desktop.desktopAppearanceChanged=^{
+        WorkbenchApp *owner=weakSelf;
+        for(Desk *d in owner.drawers)[owner applyAppearanceToLister:d];
+    };
     WBStatusView *volumeStatus=[[WBStatusView alloc] initWithFrame:NSMakeRect(188,dockTop,w-188-dockRailWidth-16,h-49-dockTop)];
     __weak WorkbenchApp *unmountOwner=self;
     self.volumeStatus=volumeStatus;
@@ -5652,6 +5870,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     self.dock=[[SidebarSurface alloc] initWithFrame:NSMakeRect(0,0,dockRailWidth-2,48)];
     wbThemePaint(self.dock,wbThemeColor(WBThemeRail),NO); self.dockScroll.documentView=self.dock; [desktop addSubview:self.dockScroll];
     [self reloadDock:nil];
+    [self configureDisplay];
     self.window.mouseNavigate=^BOOL(DrawerPane *pane,BOOL forward){
         return [weakSelf handleHistoryMouseInPane:pane forward:forward];
     };
@@ -5680,10 +5899,13 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
         self.shareScanTimer.tolerance=.25;
         [NSRunLoop.mainRunLoop addTimer:self.shareScanTimer forMode:NSRunLoopCommonModes];
     }
-    if(args.count==1 && self.fillDesktopEnabled)[self fitDesktop];
+    if(self.trackListerSession)[self restoreMainWindowAtLaunch111];
     [self.window makeKeyAndOrderFront:nil]; [self syncDock:nil];
+    if(self.trackListerSession && [[self displaySettingsDefaults] boolForKey:wbMainNativeFull111])
+        dispatch_async(dispatch_get_main_queue(),^{[self fullscreen:nil];});
     if(self.trackListerSession){
         [self restoreListerSessionIfEnabled:NSUserDefaults.standardUserDefaults];
+        [self openStarterLayoutIfNeeded];
         dispatch_async(dispatch_get_main_queue(),^{[self offerCopyRecovery110];});
     }
     if(args.count==3 && [args[1] isEqualToString:@"--locale-ui-smoke"]) {
@@ -5697,8 +5919,8 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
             return [v isKindOfClass:NSButton.class] && [v action]==@selector(exportLanguageTemplate:); }];
         NSPredicate *import=[NSPredicate predicateWithBlock:^BOOL(id v,NSDictionary *bindings){
             return [v isKindOfClass:NSButton.class] && [v action]==@selector(importLanguage:); }];
-        if([self.settingsPanel.contentView.subviews filteredArrayUsingPredicate:export].count!=1 ||
-           [self.settingsPanel.contentView.subviews filteredArrayUsingPredicate:import].count!=1)exit(203);
+        if([self.settingsDocument.subviews filteredArrayUsingPredicate:export].count!=1 ||
+           [self.settingsDocument.subviews filteredArrayUsingPredicate:import].count!=1)exit(203);
         puts(polish?"OK: Polish menu and Settings":"OK: English menu and Settings");exit(0);
     } else if(args.count==3 && [args[1] isEqualToString:@"--v15-smoke"]) {
         NSURL *root=[NSURL fileURLWithPath:args[2] isDirectory:YES];
@@ -5848,7 +6070,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
             if(buttons!=n)exit(133);
         };
         slots(12); slots(2); slots(12);
-        NSMenuItem *connect=[[[NSApp.mainMenu itemWithTitle:DL(@"ui.view")] submenu] itemWithTitle:DL(@"ui.connect_to_server")];
+        NSMenuItem *connect=[actions.submenu itemWithTitle:DL(@"ui.connect_to_server")];
         if(![connect.keyEquivalent isEqualToString:@"k"] || connect.action!=@selector(connectToServer:))exit(134);
         NSURL *root=[NSURL fileURLWithPath:args[2] isDirectory:YES];
         Desk *a=[self makeDrawer:root smoke:YES],*b=[self makeDrawer:root smoke:YES],*c=[self makeDrawer:root smoke:YES];
@@ -5921,7 +6143,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
             RunningAppPanel *panel=self.floatingDock;
             if(!panel.isVisible || panel.canBecomeKeyWindow || panel.canBecomeMainWindow || panel.hidesOnDeactivate ||
               !(panel.styleMask & NSWindowStyleMaskNonactivatingPanel) || panel.level!=NSFloatingWindowLevel ||
-              self.dockScroll.superview!=panel.contentView)exit(61);
+              self.dockContainer.superview!=panel.contentView)exit(61);
             if(!self.dockApps.count || self.dockApps.count!=self.dock.subviews.count)exit(62);
             CGFloat last=-1;
             for(RunningAppButton *button in self.dock.subviews){
@@ -5933,9 +6155,9 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
             if(!self.dock.isFlipped || !self.dockScroll.hasVerticalScroller || self.dockScroll.hasHorizontalScroller ||
                NSMinX([self dockRectInDesktop])<NSWidth(self.desktop.bounds)-dockReserve)exit(67);
             self.dockSuspended=YES; [self syncDock:nil];
-            if(panel.isVisible || self.dockScroll.superview!=self.desktop)exit(64);
+            if(panel.isVisible || self.dockContainer.superview!=self.desktop)exit(64);
             self.dockSuspended=NO; [self syncDock:nil];
-            if(!panel.isVisible || self.dockScroll.superview!=panel.contentView)exit(65);
+            if(!panel.isVisible || self.dockContainer.superview!=panel.contentView)exit(65);
             puts("OK: prawa strona, pionowa lista, przewijanie, ikony i tekst +10%; panel nie przejmuje aktywacji");exit(0);
         });
     } else if(args.count==3 && [args[1] isEqualToString:@"--features-smoke"]) {
@@ -6008,16 +6230,21 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
 }
 -(BOOL)windowShouldClose:(NSWindow *)sender {
     if(activeFileJobs){NSBeep();return NO;}
-    if(sender==self.window)[self saveListerSession];
+    if(sender==self.window){ [self saveMainWindowState111]; [self saveListerSession]; }
     return YES;
 }
--(void)applicationWillTerminate:(NSNotification *)note { if(wbShareSizeCacheDirty)wbFlushShareSizes(YES); [self saveListerSession]; }
+-(void)applicationWillTerminate:(NSNotification *)note {
+    if(wbShareSizeCacheDirty)wbFlushShareSizes(YES);
+    if(self.window.isVisible)[self saveMainWindowState111];
+    [self saveListerSession];
+}
 -(BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender { return activeFileJobs==0; }
 -(void)fullscreen:(id)sender {
-    if(self.window.underDock) {
-        self.window.underDock=NO;
-        self.window.styleMask=self.ordinaryStyle;
-        if(!NSIsEmptyRect(self.savedDesktopFrame))[self.window setFrame:self.savedDesktopFrame display:YES];
+    if(self.nativeFullscreenTransition111 || self.window.attachedSheet)return;
+    if(![self mainWindowNativeFullscreen111]){
+        if(!self.fillDesktopEnabled)[self rememberOrdinaryFrame111];
+        self.nativeFullscreenTransition111=YES;
+        [self restoreOrdinaryWindow111];
     }
     [self.window toggleFullScreen:nil];
 }
@@ -6027,6 +6254,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     if(d.pane!=self.desktop.subviews.lastObject) {
         [self.desktop addSubview:d.pane positioned:NSWindowAbove relativeTo:nil];
     }
+    [self keepProgramsOverlayOnTop111];
 }
 -(Desk *)openDrawer:(NSURL *)url smoke:(BOOL)smoke {
     for(Desk *old in self.drawers) if([old.rootURL.absoluteString isEqualToString:url.absoluteString]) { [self promote:old]; [self.window makeFirstResponder:old.table]; return old; }
@@ -6068,7 +6296,7 @@ static NSString *const wbPinnedProgramsKey=@"PinnedPrograms";
     Desk *d=[Desk new]; d.window=self.window; d.rootURL=url; d.smoke=smoke;
     CGFloat offset=24*(self.drawers.count%6);
     NSSize preferred=[self defaultDrawerSize];
-    CGFloat maxW=NSWidth(self.desktop.bounds)-184-dockReserve, maxH=NSHeight(self.desktop.bounds)-52-[self safeDesktopBottom];
+    CGFloat maxW=NSWidth(self.desktop.bounds)-184-wbListerRightReserve(self.desktop), maxH=NSHeight(self.desktop.bounds)-52-[self safeDesktopBottom];
     CGFloat width=preferred.width>0?MAX(520,MIN(preferred.width,maxW)):MAX(520,MIN(695,maxW*.88));
     CGFloat height=preferred.height>0?MAX(260,MIN(preferred.height,maxH)):MAX(260,MIN(465,maxH-28));
     NSPoint location=anchor?NSMakePoint(anchor->x-12,anchor->y-height+13):NSMakePoint(194+offset,NSHeight(self.desktop.bounds)-height-65-offset);

@@ -108,9 +108,10 @@ static const CGFloat WBStatusScale=1.2;
 // Point sizes at the desktop surface. The status painter applies WBStatusScale.
 static const CGFloat WBDesktopReadoutBody=18;
 static const CGFloat WBDesktopReadoutHeading=19.5;
-static const CGFloat WBStatusColumnWidth=225;
+static const CGFloat WBStatusColumnWidth=268;
 static const CGFloat WBStatusDiskTop=157;
 static const CGFloat WBStatusDiskStride=29;
+static const CGFloat WBStatusShareStride=26;
 static NSFont *WBDesktopReadoutFont(CGFloat size,NSFontWeight weight) {
     return [NSFont systemFontOfSize:size weight:weight];
 }
@@ -237,19 +238,20 @@ static const CGFloat WBStatusNetworkBottomMargin=7;
         [placed addObject:@{@"mount":system,@"x":@(systemX),@"y":@(top),@"width":@(width-(self.requestUnmount?reserved:0))}];
     NSUInteger physWanted=(physical.count+cols-1)/cols,shareWanted=(shares.count+cols-1)/cols;
     NSUInteger physRows=MIN(physWanted,(shares.count&&slots)?slots-1:slots);
-    NSUInteger shareRows=MIN(shareWanted,slots-physRows);
+    NSUInteger shareSlots=(NSUInteger)MAX(0,floor((bottom-start-physRows*stride-shareHeadingHeight)/WBStatusShareStride));
+    NSUInteger shareRows=MIN(shareWanted,shareSlots);
     CGFloat sharesY=start+physRows*stride;
-    void (^place)(NSArray *,NSUInteger,CGFloat)=^(NSArray *mounts,NSUInteger rows,CGFloat rowStart){
+    void (^place)(NSArray *,NSUInteger,CGFloat,CGFloat)=^(NSArray *mounts,NSUInteger rows,CGFloat rowStart,CGFloat rowStride){
         if(!rows)return;
         NSUInteger capped=MIN(mounts.count,rows*cols);
         for(NSUInteger i=0;i<capped;i++){
-            CGFloat x=available-7-width-(i/rows)*(width+gap),y=rowStart+(i%rows)*stride;
+            CGFloat x=available-7-width-(i/rows)*(width+gap),y=rowStart+(i%rows)*rowStride;
             if(i+1==capped && capped<mounts.count && capped>1)
                 [placed addObject:@{@"more":@(mounts.count-i),@"x":@(x),@"y":@(y),@"width":@(width)}];
             else [placed addObject:@{@"mount":mounts[i],@"x":@(x),@"y":@(y),@"width":@(width-(self.requestUnmount?reserved:0))}];
         }
     };
-    place(physical,physRows,start); place(shares,shareRows,sharesY+shareHeadingHeight);
+    place(physical,physRows,start,stride); place(shares,shareRows,sharesY+shareHeadingHeight,WBStatusShareStride);
     return @{@"rows":placed,@"x":@(systemX),@"width":@(width),
         @"shareY":@(shareRows?sharesY:-1),@"separatorY":@(system&&(physRows||shareRows)?top+stride+1:-1)};
 }
@@ -391,11 +393,12 @@ static const CGFloat WBStatusNetworkBottomMargin=7;
              attributes:@{NSFontAttributeName:WBDesktopReadoutFont(size,weight),NSForegroundColorAttributeName:wbThemeColor(WBThemeChartInk),NSParagraphStyleAttributeName:ps}];
 }
 -(void)row:(NSString *)title value:(NSString *)value fraction:(double)fraction x:(CGFloat)x y:(CGFloat)y width:(CGFloat)w stride:(CGFloat)stride amber:(BOOL)amber disk:(BOOL)disk {
-    CGFloat valueWidth=MIN(w*.60,118);
-    CGFloat font=WBDesktopReadoutBody/WBStatusScale;
+    CGFloat font=(WBDesktopReadoutBody/WBStatusScale)*(disk && stride==WBStatusShareStride?.90:1);
+    CGFloat measured=[value sizeWithAttributes:@{NSFontAttributeName:WBDesktopReadoutFont(font,NSFontWeightMedium)}].width;
+    CGFloat valueWidth=MIN(w*.60,ceil(measured)+4);
     [self text:title x:x y:y width:w-valueWidth-4 size:font weight:NSFontWeightRegular alignment:NSTextAlignmentLeft];
     [self text:value x:x+w-valueWidth y:y width:valueWidth size:font weight:NSFontWeightMedium alignment:NSTextAlignmentRight];
-    CGFloat barY=y+19,barH=disk?4:6;
+    CGFloat barY=y+(disk && stride==WBStatusShareStride?17:19),barH=disk?4:6;
     [wbThemeColor(WBThemeChartFrame) setFill];
     NSRectFill(NSMakeRect(x,barY,w,barH));
     [(disk && isfinite(fraction)?NSColor.whiteColor:
@@ -442,7 +445,7 @@ static const CGFloat WBStatusNetworkBottomMargin=7;
         NSDictionary *capacity=[local[@"id"] isEqual:m[@"id"]]?local[@"capacity"]:m;
         NSNumber *bytes=capacity[@"bytes"],*total=capacity[@"total"];
         [self row:m[@"name"] value:total.unsignedLongLongValue?WBStatusBytes(bytes.unsignedLongLongValue):@"—"
-            fraction:WBStatusOccupiedFraction(bytes.doubleValue,total.doubleValue) x:sx y:sy width:width stride:WBStatusDiskStride amber:NO disk:YES];
+            fraction:WBStatusOccupiedFraction(bytes.doubleValue,total.doubleValue) x:sx y:sy width:width stride:[m[@"remote"] boolValue]?WBStatusShareStride:WBStatusDiskStride amber:NO disk:YES];
     }
 }
 @end

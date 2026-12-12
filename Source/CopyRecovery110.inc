@@ -55,7 +55,7 @@ static NSArray<WBCopyRecovery *> *wbRecoveryPending(void) {
         id raw=[NSDictionary dictionaryWithContentsOfURL:u];
         if(![raw isKindOfClass:NSDictionary.class] || ![raw[@"v"] isEqual:@1] ||
            ![raw[@"started"] isKindOfClass:NSDate.class] || !wbRecoveryValidPaths(raw[@"sources"]) || !wbRecoveryValidPaths(raw[@"targets"]) ||
-           ![raw[@"entries"] isKindOfClass:NSDictionary.class])continue;
+           ![raw[@"entries"] isKindOfClass:NSDictionary.class] || [raw[@"cancelledDuringUncertainSMB"] isEqual:@YES])continue;
         WBCopyRecovery *rec=[WBCopyRecovery new];
         rec.recordURL=u;rec.state=[raw mutableCopy];rec.entries=[raw[@"entries"] mutableCopy];rec.recovering=YES;
         NSString *flag=[NSString stringWithContentsOfURL:wbRecoveryFlagURL(rec) encoding:NSUTF8StringEncoding error:nil];
@@ -267,13 +267,30 @@ static NSURL *wbRecoverableCopy(NSURL *src,NSURL *target,NSString *name,WBCopyJo
     // publishing record and the retained stage allow it to be recovered manually.
     NSURL *out=publishFile(tree,dest,target,stage,replace,NO,err);
     if(!out)return nil;
+    if([job.smbWatch needsVerification]){
+        if(!wbRecoveryPrepare(job,src,target,err))return nil;
+        struct stat sourceStat,destStat;
+        BOOL readable=!lstat(src.fileSystemRepresentation,&sourceStat) &&
+                      !lstat(dest.fileSystemRepresentation,&destStat);
+        BOOL identical=NO;
+        if(readable && S_ISREG(sourceStat.st_mode) && S_ISREG(destStat.st_mode)){
+            NSData *from=wbRecDigest(src,job),*to=wbRecDigest(dest,job);
+            identical=from && [from isEqual:to] && wbTransferPathUnchanged(dest,&destStat);
+        } else if(readable) {
+            identical=wbSameContents(src,dest,job);
+        }
+        if(!identical || !wbRecoveryPrepare(job,src,target,err)){
+            if(err && !*err)*err=wbRecError(@"recovery.smb_conflict");return nil;
+        }
+    }
     row[@"phase"]=@"done";
     if(!wbRecoveryPut(job,src,target,row,nil)){
         job.recoveryPreserve=YES;
         // Publication did succeed. Keep the prior durable record to allow explicit reconciliation.
         return out;
     }
-    [NSFileManager.defaultManager removeItemAtURL:stage error:nil];
+    NSURL *verifiedStage=job.smbWatch.active?wbRecStageFromRow(row,target):stage;
+    if(verifiedStage)[NSFileManager.defaultManager removeItemAtURL:verifiedStage error:nil];
     return out;
 }
 static BOOL wbRecoveryFinishItem(WBCopyJob *job,NSURL *u,NSURL *dir,NSError **err) {
@@ -289,7 +306,15 @@ static BOOL wbRecoveryFinishItem(WBCopyJob *job,NSURL *u,NSURL *dir,NSError **er
     return YES;
 }
 static void wbRecoveryCloseJob(WBCopyJob *job) {
-    if(!job.recovery || job.recoveryPreserve)return;
+    if(!job.recovery)return;
+    if(job.smbUncertainCancel && job.cancelled){
+        // Keep the journal and any rollback files for manual inspection, but
+        // never present the explicit cancellation as an unexpected quit.
+        job.recovery.state[@"cancelledDuringUncertainSMB"]=@YES;
+        [job.recovery save:nil];
+        return;
+    }
+    if(job.recoveryPreserve)return;
     if(job.cancelled)for(NSString *dir in job.recovery.state[@"targets"]){
         NSURL *d=[NSURL fileURLWithPath:dir isDirectory:YES];
         for(NSString *path in job.recovery.state[@"sources"]){

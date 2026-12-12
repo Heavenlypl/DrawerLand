@@ -1,4 +1,5 @@
 // Saved task layouts are separate from the automatic last-session record.
+static NSString *const wbShowStarterLayoutKey=@"ShowStarterLayout111";
 static NSString *const wbTaskLayoutCountKey=@"VisibleTaskLayouts";
 static NSString *const wbTaskLayoutSlotsKey=@"WorkbenchTaskLayouts";
 static const NSInteger wbTaskLayoutMin=1, wbTaskLayoutMax=10, wbTaskLayoutDefault=3;
@@ -12,6 +13,14 @@ static const NSInteger wbTaskLayoutMin=1, wbTaskLayoutMax=10, wbTaskLayoutDefaul
     if(slot<wbTaskLayoutMin || slot>wbTaskLayoutMax)return @{};
     id value=[[self taskLayoutDefaults] dictionaryForKey:wbTaskLayoutSlotsKey][@(slot).stringValue];
     return [value isKindOfClass:NSDictionary.class]?value:@{};
+}
+-(BOOL)hasSavedTaskLayout111 {
+    for(NSInteger n=wbTaskLayoutMin;n<=wbTaskLayoutMax;n++)if([self taskLayoutSnapshotAtSlot:n].count)return YES;
+    return NO;
+}
+-(BOOL)showStarterLayoutEnabled{
+    id configured=[[self taskLayoutDefaults] objectForKey:wbShowStarterLayoutKey];
+    return [configured isKindOfClass:NSNumber.class]?[configured boolValue]:![self hasSavedTaskLayout111];
 }
 -(NSString *)taskLayoutName:(NSInteger)slot {
     id name=[self taskLayoutForSlot:slot][@"name"];
@@ -36,7 +45,12 @@ static const NSInteger wbTaskLayoutMin=1, wbTaskLayoutMax=10, wbTaskLayoutDefaul
     if(slot<1 || slot>[self taskLayoutCount])return NO;
     NSArray *snap=[self listerSessionSnapshot];
     if(!snap.count)return NO;  // Empty desktop must not erase a saved layout.
+    BOOL first=![self hasSavedTaskLayout111];
     [self setTaskLayoutValue:snap key:@"listers" slot:slot];
+    if(first){
+        [[self taskLayoutDefaults] setBool:NO forKey:wbShowStarterLayoutKey];
+        self.showStarterLayoutCheck.state=NSControlStateValueOff;
+    }
     return YES;
 }
 -(BOOL)storeTaskLayoutName:(NSString *)name slot:(NSInteger)slot {
@@ -145,8 +159,12 @@ static int wbTaskLayoutDirectoryError(NSURL *url) {
             for(Desk *desk in previous)[desk close:nil];
             NSObject *owner=[NSObject new];
             app.currentTaskLayoutOwner=owner;
-            for(NSUInteger i=0;i<urls.count;i++)
-                [app restoreListerSnapshotEntry:snap[i] URL:urls[i] frame:frames[i].rectValue owner:owner];
+            NSMutableArray *panes=[NSMutableArray arrayWithCapacity:urls.count];
+            for(NSUInteger i=0;i<urls.count;i++){
+                Desk *desk=[app restoreListerSnapshotEntry:snap[i] URL:urls[i] frame:frames[i].rectValue owner:owner];
+                [panes addObject:desk.pane ?: NSNull.null];
+            }
+            wbRestoreListerSnapshotLinks(snap,panes);
         });
     });
 }

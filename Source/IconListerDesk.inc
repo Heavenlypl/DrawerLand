@@ -9,7 +9,9 @@
     layout.itemSize=wbIconTileSize(wbListerIconSize(NSUserDefaults.standardUserDefaults)); layout.minimumInteritemSpacing=5; layout.minimumLineSpacing=6;
     layout.sectionInset=NSEdgeInsetsMake(9,8,9,8);
     grid.collectionViewLayout=layout; grid.autoresizingMask=NSViewWidthSizable;
-    grid.selectable=YES; grid.allowsMultipleSelection=YES; grid.backgroundColors=@[NSColor.controlBackgroundColor];
+    grid.selectable=YES; grid.allowsMultipleSelection=YES;
+    grid.backgroundColors=@[wbThemeColor(WBThemePath)];
+    scroll.backgroundColor=wbThemeColor(WBThemePath);
     [grid registerClass:WBIconTile.class forItemWithIdentifier:@"WBIconTile"];
     [grid registerForDraggedTypes:wbListerDropTypes()];
     [grid setDraggingSourceOperationMask:NSDragOperationCopy forLocal:YES];
@@ -78,9 +80,10 @@
     hint=[hint stringByAppendingFormat:@"\n%@",DL(@"ui.lister_size_rmb_hint")];
     wbSetListerHint(self.viewModeButton,self.pane,hint,wbListerActionHintsKey);
 }
--(void)cycleListingMode:(id)sender {
+-(void)applyListingMode:(WBListingMode)mode {
     WBListingMode previous=self.listingMode;
-    self.listingMode=(previous+1)%3;
+    if(mode<WBListingDetails || mode>WBListingIcons || mode==previous)return;
+    self.listingMode=mode;
     NSScrollView *list=self.table.enclosingScrollView;
     NSInteger anchor=[self.table rowAtPoint:NSMakePoint(2,list.contentView.bounds.origin.y+1)];
     if(previous==WBListingIcons){
@@ -105,6 +108,9 @@
         [self.window makeFirstResponder:self.table]; [self visibleRowsChanged:nil];
     }
     if(self.listerSizePopover.shown) [self configureListerSizePopover];
+}
+-(void)cycleListingMode:(id)sender {
+    [self applyListingMode:(self.listingMode+1)%3];
     // Switching from the toolbar both changes mode and exposes its control.
     // Keyboard shortcuts preserve their existing, unobtrusive cycle behavior.
     if(sender==self.viewModeButton)[self showListerSizePopover:sender];
