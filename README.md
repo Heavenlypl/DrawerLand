@@ -1,5 +1,7 @@
 # DrawerLand
 
+[Official website: drawerland.app](https://drawerland.app/)
+
 [Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon · macOS 13 Ventura or later
 
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
@@ -53,6 +55,8 @@ These screenshots are from an earlier build, when the app was still called Workb
 ![Several open apps above the desktop, with the news reader in front](screenshots/04-apps-reader.jpg)
 
 ## Polski
+
+[Oficjalna strona Szuflandii: drawerland.app](https://drawerland.app/)
 
 **Nowości w 1.1.1:** ustaw DrawerLand po swojemu. Wypełnij ekran bez przechodzenia na osobne biurko albo ustaw dwa listery w mniejszym oknie. Układy pamiętają widok każdego listera. Motyw zmienisz z menu **Widok**, krycie tapety na żywo, a listę plików możesz rozciągnąć pod autoukrywany pasek aplikacji. Zobacz [pełną listę zmian](CHANGELOG.md) i [instrukcję pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
 
