@@ -44,6 +44,24 @@ If something gets in your way, or you have an idea that would save a few clicks,
 
 Anyone can create a translation. In **Settings**, export the English template as a JSON file, translate the text without changing the keys, then import your file and give the language a name. If you make a translation, I’d love to include it in a future release. Share the JSON in a [GitHub issue](https://github.com/Heavenlypl/DrawerLand/issues/new) or submit it in a pull request.
 
+## Screenshots / Zrzuty ekranu
+
+[![Fill Display in dark mode / Wypełnij ekran w ciemnym motywie](https://drawerland.app/assets/01.png)](https://drawerland.app/assets/01.png)
+
+Fill Display in dark mode / Wypełnij ekran w ciemnym motywie
+
+[![Three listers in light mode / Trzy listery w jasnym motywie](https://drawerland.app/assets/02.png)](https://drawerland.app/assets/02.png)
+
+Three listers in light mode / Trzy listery w jasnym motywie
+
+[![Two listers in a regular window / Dwa listery w zwykłym oknie](https://drawerland.app/assets/03.png)](https://drawerland.app/assets/03.png)
+
+Two listers in a regular window / Dwa listery w zwykłym oknie
+
+[![Three listers on the macOS desktop / Trzy listery na biurku macOS](https://drawerland.app/assets/04.png)](https://drawerland.app/assets/04.png)
+
+Three listers on the macOS desktop / Trzy listery na biurku macOS
+
 ## Polski
 
 [Oficjalna strona Szuflandii: drawerland.app](https://drawerland.app/)
