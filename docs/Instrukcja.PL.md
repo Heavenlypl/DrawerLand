@@ -1,4 +1,6 @@
-# DrawerLand (Szuflandia): instrukcja obsługi 1.2
+# DrawerLand (Szuflandia): instrukcja obsługi 1.2.1
+
+**Nowości w 1.2.1:** niemiecki, hiszpański i francuski w aplikacji.
 
 **Nowości 1.2:** zobacz [opis zmian i użycia](https://drawerland.app/pl/instrukcja/#nowosci-12).
 
@@ -31,7 +33,7 @@ Przed pracą na ważnych danych zrób kopię zapasową. Kopiowanie, przenoszenie
 - **Sprzęt:** Mac z Apple Silicon (M1 lub nowszy). Gotowa paczka nie działa na Macach z Intelem.
 - **System:** macOS 13 Ventura lub nowszy. Nie potrzebujesz Xcode’a, Rosetty ani dodatkowych bibliotek. Finder zostaje na miejscu.
 
-Pobierz DMG z [oficjalnej strony DrawerLand](https://drawerland.app/DrawerLand-1.2.dmg). Otwórz obraz, przeciągnij **DrawerLand.app** do **Aplikacji**, wysuń obraz i uruchom program z Aplikacji.
+Pobierz DMG z [najnowszego wydania na GitHubie](https://github.com/Heavenlypl/DrawerLand/releases/latest). Otwórz obraz, przeciągnij **DrawerLand.app** do **Aplikacji**, wysuń obraz i uruchom program z Aplikacji.
 
 **Przy pierwszym uruchomieniu może być potrzebny wyjątek dla DrawerLand.** Paczka nie jest poświadczona przez Apple. Jeśli macOS zatrzyma otwieranie, a masz pewność, że kopia pochodzi z zaufanego źródła, spróbuj uruchomić aplikację raz, a następnie wejdź w **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to** i potwierdź. To wyjątek dla tej aplikacji; nie wyłączaj zabezpieczeń systemu. Nie omijaj ostrzeżenia, że aplikacja jest uszkodzona lub może wyrządzić szkodę. [Instrukcja Apple](https://support.apple.com/pl-pl/102445)
 
@@ -101,7 +103,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.2**. Po przełączeniu na język polski aplikacja wyświetla nazwę **Szuflandia**.
+Instrukcja opisuje **DrawerLand 1.2.1**. Po przełączeniu na język polski aplikacja wyświetla nazwę **Szuflandia**.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -235,7 +237,7 @@ W **Ustawieniach** zmienisz opóźnienie otwierania folderów przy przeciąganiu
 
 Dymki przycisków i napędów pojawiają się od razu pod kursorem. Mają większy tekst i kontrastowe tło. Dymek pozostaje w listerze, jeśli mieści się pod kursorem. Podpowiedź **Usuń** ma dwa wiersze: **LMB – przenieś do Kosza** i **RMB – usuń trwale**. LMB oznacza lewy, a RMB prawy przycisk myszy. W **Ustawieniach** niezależnie włączysz lub wyłączysz dymki przycisków i dymki napędów. Obie grupy są domyślnie włączone. Te przełączniki nie dotyczą prawego paska uruchomionych aplikacji.
 
-W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikację ponownie. Aby dodać tłumaczenie:
+W **Ustawieniach** wybierz jeden z pięciu dostępnych języków, zapisz i otwórz aplikację ponownie. Aby dodać tłumaczenie:
 
 1. Kliknij **Eksportuj angielski szablon** i zapisz plik JSON.
 2. Przetłumacz wartości wewnątrz sekcji `strings`. Możesz dać plik agentowi AI z poleceniem: „Przetłumacz tylko teksty. Zachowaj klucze, układ JSON, wersję schematu i znaczniki takie jak `%@`, `%lu` czy `%%`”.
@@ -246,4 +248,4 @@ W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikac
 
 W menu **DrawerLand → Sprawdź aktualizacje…** możesz ręcznie sprawdzić status publicznego wydania **DrawerLand** na GitHubie. Aplikacja sama niczego nie pobiera ani nie instaluje.
 
-[Lista zmian 1.2 (PL i EN).](../CHANGELOG.md)
+[Lista zmian (PL i EN).](../CHANGELOG.md)

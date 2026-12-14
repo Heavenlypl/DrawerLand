@@ -4,9 +4,11 @@
 
 [Official website: drawerland.app](https://drawerland.app/)
 
-[Download DMG / Pobierz DMG](https://drawerland.app/DrawerLand-1.2.dmg) · [SHA-256](https://drawerland.app/DrawerLand-1.2.sha256) · [GitHub Releases](https://github.com/Heavenlypl/DrawerLand/releases) · Apple Silicon · macOS 13 Ventura or later
+[Latest DMG and SHA-256 / Najnowszy DMG i suma SHA-256](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon · macOS 13 Ventura or later
 
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
+
+**New in 1.2.1:** German (Germany), Spanish (Spain) and French (France) join English and Polish. The DMG is under 1 MB.
 
 **New in 1.2:** filter to matching files, move the selection into a folder, restore a closed lister, right-drag joined groups and switch side panels. See the [complete changes](CHANGELOG.md) and [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch).
 
@@ -65,6 +67,8 @@ Three listers on the macOS desktop / Trzy listery na biurku macOS
 ## Polski
 
 [Oficjalna strona Szuflandii: drawerland.app](https://drawerland.app/)
+
+**Nowości w 1.2.1:** do polskiego i angielskiego dołączyły niemiecki (Niemcy), hiszpański (Hiszpania) i francuski (Francja). DMG waży mniej niż 1 MB.
 
 **Nowości w 1.2:** filtr „Tylko pasujące”, nowy folder z zaznaczenia, przywracanie listerów, przesuwanie grup prawym przyciskiem i zamiana stron paneli. Zobacz [pełną listę zmian](CHANGELOG.md) i [instrukcję pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
 

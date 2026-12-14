@@ -1,3 +1,12 @@
+# DrawerLand 1.2.1
+
+[Release / Wydanie](https://github.com/Heavenlypl/DrawerLand/releases/tag/v1.2.1) · [DMG i SHA-256 / DMG and SHA-256](https://github.com/Heavenlypl/DrawerLand/releases/latest) · Apple Silicon · macOS 13 Ventura+
+
+- **EN:** Added German (Germany), Spanish (Spain) and French (France), in addition to English and Polish. The DMG includes offline installation instructions in all five languages. Optimized app graphics reduced the DMG to 800 KiB.
+- **PL:** Dodano niemiecki (Niemcy), hiszpański (Hiszpania) i francuski (Francja), obok polskiego i angielskiego. DMG zawiera instrukcję instalacji offline w pięciu językach. Po odchudzeniu grafik DMG waży 800 KiB.
+
+---
+
 # DrawerLand 1.2
 
 ## PL

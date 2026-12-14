@@ -1,4 +1,6 @@
-# DrawerLand: User Guide 1.2
+# DrawerLand: User Guide 1.2.1
+
+**New in 1.2.1:** German, Spanish and French in the app.
 
 **New in 1.2:** see the [new controls and features](https://drawerland.app/en/manual/#new-in-12).
 
@@ -31,7 +33,7 @@ Back up important data before using the app. Try copying, moving, and permanentl
 - **Hardware:** Apple Silicon Mac (M1 or later). The current package does not run on Intel Macs.
 - **System:** macOS 13 Ventura or later. No Xcode, Rosetta, or extra libraries required. Finder stays in place.
 
-Download the DMG from [the official DrawerLand site](https://drawerland.app/DrawerLand-1.2.dmg). Open the image, drag **DrawerLand.app** to **Applications**, eject the image, and open the app from Applications.
+Download the DMG from [the latest release on GitHub](https://github.com/Heavenlypl/DrawerLand/releases/latest). Open the image, drag **DrawerLand.app** to **Applications**, eject the image, and open the app from Applications.
 
 **On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you verified that the package came from a trusted source, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
@@ -101,7 +103,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.2**. When you select Polish, the window title reads **Szuflandia**.
+This guide covers **DrawerLand 1.2.1**. When you select Polish, the window title reads **Szuflandia**.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -235,7 +237,7 @@ In **Settings**, you can change the drag-hover delay for opening folders (0.5 s 
 
 Tooltips appear immediately below the pointer, with larger text and a high-contrast background. A tooltip stays inside the lister if it fits below the pointer. The **Delete** tooltip has two lines: **LMB – move to Trash** and **RMB – delete permanently**. LMB means left mouse button; RMB means right. In **Settings**, you can toggle lister button and drive tooltips separately. Both are on by default. These settings do not affect the right-hand bar of running apps.
 
-In **Settings**, select **English** or **Polski**, save, and reopen the app. To add a translation:
+In **Settings**, choose one of the five available languages, save, and reopen the app. To add a translation:
 
 1. Click **Export English Template…** and save the JSON file.
 2. Translate the values under `strings`. If you ask an AI assistant to do it, try: “Translate only the text values. Keep the keys, JSON structure, schema version, and placeholders such as `%@`, `%lu`, and `%%` unchanged.”
@@ -246,4 +248,4 @@ In **Settings**, select **English** or **Polski**, save, and reopen the app. To 
 
 Choose **DrawerLand → Check for Updates…** to check the public **DrawerLand** release on GitHub manually. The app does not download or install anything automatically.
 
-[Changes in 1.2 (Polish and English).](../CHANGELOG.md)
+[Changelog (Polish and English).](../CHANGELOG.md)
