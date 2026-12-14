@@ -1,3 +1,21 @@
+# DrawerLand 1.2
+
+## PL
+- **Pliki:** „Tylko pasujące”, zaznaczanie wyłącznie widocznych pozycji i względne daty. „Nowy folder z zaznaczenia” pyta przed użyciem folderu o tej samej nazwie.
+- **Listery:** przywracanie zamkniętego listera, wspólne zamykanie świeżego zestawu ⌘3, przeciąganie sklejonej grupy prawym przyciskiem, przyciąganie styku i opcjonalne zaokrąglenia.
+- **Pulpit:** zamiana stron paneli, niezależne położenie Ściągawki i bloku System, nowa ikona i okno „O Szuflandii”.
+- Sprawdzanie wydań z GitHuba niczego nie instaluje. W DMG są ilustrowane instrukcje pierwszego uruchomienia w obu językach.
+
+## EN
+- **Files:** Only Matching, selection limited to visible items and relative dates. New Folder from Selection asks before using an existing folder.
+- **Listers:** restore a closed lister, close a fresh ⌘3 set together, move a joined group by right-dragging, and use snapping dividers and optional rounded corners.
+- **Desktop:** swap the side panels, position shortcuts and system information independently, and open the new About panel from the desktop logo.
+- The update checker reads releases from GitHub without installing anything. The DMG includes illustrated first-launch guides in both languages.
+
+Apple Silicon · macOS 13 Ventura+ · [Direct mirror / Pobierz ze strony](https://drawerland.app/DrawerLand-1.2.dmg) · [SHA-256](https://drawerland.app/DrawerLand-1.2.sha256).
+
+---
+
 # DrawerLand 1.1.1
 
 Polski i angielski · Zmiany względem 1.1.0 / Changes since 1.1.0
