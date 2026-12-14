@@ -1,4 +1,6 @@
-# DrawerLand: User Guide 1.1.1
+# DrawerLand: User Guide 1.2
+
+**New in 1.2:** see the [new controls and features](https://drawerland.app/en/manual/#new-in-12).
 
 **This is an early release. DrawerLand will keep evolving, and feedback is welcome.** If something feels slow, gets in your way, or works differently from what you expected, tell us what you were trying to do and where you got stuck. For a bug report, include the app version, your macOS version, and whether you were working on a local disk or a network share.
 
@@ -29,7 +31,7 @@ Back up important data before using the app. Try copying, moving, and permanentl
 - **Hardware:** Apple Silicon Mac (M1 or later). The current package does not run on Intel Macs.
 - **System:** macOS 13 Ventura or later. No Xcode, Rosetta, or extra libraries required. Finder stays in place.
 
-Download the DMG from [the official DrawerLand site](https://drawerland.app/DrawerLand-1.1.1.dmg). Open the image, drag **DrawerLand.app** to **Applications**, eject the image, and open the app from Applications.
+Download the DMG from [the official DrawerLand site](https://drawerland.app/DrawerLand-1.2.dmg). Open the image, drag **DrawerLand.app** to **Applications**, eject the image, and open the app from Applications.
 
 **On first launch, you may need to allow an exception for DrawerLand.** The app is not notarized by Apple. If macOS blocks it and you verified that the package came from a trusted source, attempt to open it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. This makes an exception for this app. Do not turn off system security. Do not bypass a warning that the app is damaged or will harm your Mac. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
@@ -99,7 +101,7 @@ This works best on a high-resolution display if you use normal windows and leave
 
 ### Which version does this guide cover?
 
-This guide covers **DrawerLand 1.1.1**. When you select Polish, the window title reads **Szuflandia**.
+This guide covers **DrawerLand 1.2**. When you select Polish, the window title reads **Szuflandia**.
 
 ## 1. Left sidebar: a fixed place for apps and folders
 
@@ -244,4 +246,4 @@ In **Settings**, select **English** or **Polski**, save, and reopen the app. To 
 
 Choose **DrawerLand → Check for Updates…** to check the public **DrawerLand** release on GitHub manually. The app does not download or install anything automatically.
 
-[Changes in 1.1.1 (Polish and English).](../CHANGELOG.md)
+[Changes in 1.2 (Polish and English).](../CHANGELOG.md)
