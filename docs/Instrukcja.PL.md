@@ -1,4 +1,6 @@
-# DrawerLand (Szuflandia): instrukcja obsługi 1.1.1
+# DrawerLand (Szuflandia): instrukcja obsługi 1.2
+
+**Nowości 1.2:** zobacz [opis zmian i użycia](https://drawerland.app/pl/instrukcja/#nowosci-12).
 
 **To wczesna wersja programu. Będzie rozwijana, a uwagi są mile widziane.** Jeśli coś Cię spowalnia, przeszkadza albo działa inaczej, niż się spodziewasz, opisz, co próbujesz zrobić i na którym kroku robi się niewygodnie. Przy błędzie dopisz wersję aplikacji, wersję macOS i informację, czy pracujesz na lokalnym dysku, czy na udziale sieciowym.
 
@@ -29,7 +31,7 @@ Przed pracą na ważnych danych zrób kopię zapasową. Kopiowanie, przenoszenie
 - **Sprzęt:** Mac z Apple Silicon (M1 lub nowszy). Gotowa paczka nie działa na Macach z Intelem.
 - **System:** macOS 13 Ventura lub nowszy. Nie potrzebujesz Xcode’a, Rosetty ani dodatkowych bibliotek. Finder zostaje na miejscu.
 
-Pobierz DMG z [oficjalnej strony DrawerLand](https://drawerland.app/DrawerLand-1.1.1.dmg). Otwórz obraz, przeciągnij **DrawerLand.app** do **Aplikacji**, wysuń obraz i uruchom program z Aplikacji.
+Pobierz DMG z [oficjalnej strony DrawerLand](https://drawerland.app/DrawerLand-1.2.dmg). Otwórz obraz, przeciągnij **DrawerLand.app** do **Aplikacji**, wysuń obraz i uruchom program z Aplikacji.
 
 **Przy pierwszym uruchomieniu może być potrzebny wyjątek dla DrawerLand.** Paczka nie jest poświadczona przez Apple. Jeśli macOS zatrzyma otwieranie, a masz pewność, że kopia pochodzi z zaufanego źródła, spróbuj uruchomić aplikację raz, a następnie wejdź w **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to** i potwierdź. To wyjątek dla tej aplikacji; nie wyłączaj zabezpieczeń systemu. Nie omijaj ostrzeżenia, że aplikacja jest uszkodzona lub może wyrządzić szkodę. [Instrukcja Apple](https://support.apple.com/pl-pl/102445)
 
@@ -99,7 +101,7 @@ Najlepiej sprawdza się to na monitorze o wysokiej rozdzielczości, jeśli pracu
 
 ### Której wersji dotyczy instrukcja?
 
-Instrukcja opisuje **DrawerLand 1.1.1**. Po przełączeniu na język polski aplikacja wyświetla nazwę **Szuflandia**.
+Instrukcja opisuje **DrawerLand 1.2**. Po przełączeniu na język polski aplikacja wyświetla nazwę **Szuflandia**.
 
 ## 1. Lewy panel: stałe miejsce na programy i foldery
 
@@ -244,4 +246,4 @@ W **Ustawieniach** wybierz **English** albo **Polski**, zapisz i otwórz aplikac
 
 W menu **DrawerLand → Sprawdź aktualizacje…** możesz ręcznie sprawdzić status publicznego wydania **DrawerLand** na GitHubie. Aplikacja sama niczego nie pobiera ani nie instaluje.
 
-[Lista zmian 1.1.1 (PL i EN).](../CHANGELOG.md)
+[Lista zmian 1.2 (PL i EN).](../CHANGELOG.md)
