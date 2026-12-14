@@ -4,11 +4,11 @@
 
 [Official website: drawerland.app](https://drawerland.app/)
 
-[Download DMG / Pobierz DMG](https://github.com/Heavenlypl/DrawerLand/releases/download/v1.1.1/DrawerLand-1.1.1.dmg) · [Direct mirror / Pobierz ze strony](https://drawerland.app/DrawerLand-1.1.1.dmg) · Apple Silicon · macOS 13 Ventura or later
+[Download DMG / Pobierz DMG](https://drawerland.app/DrawerLand-1.2.dmg) · [SHA-256](https://drawerland.app/DrawerLand-1.2.sha256) · [GitHub Releases](https://github.com/Heavenlypl/DrawerLand/releases) · Apple Silicon · macOS 13 Ventura or later
 
 [Read in Polish ↓](#polski) · [User guide (EN)](docs/Manual.EN.md) · [Instrukcja (PL)](docs/Instrukcja.PL.md) · [What’s new / Co nowego](CHANGELOG.md)
 
-**New in 1.1.1:** set up DrawerLand the way you like. Fill the display on the current desktop, or use a regular window with two listers. Saved layouts remember each lister’s view. Switch themes in **View**, adjust wallpaper opacity live, and use the space beneath the auto-hiding app bar. See the [complete changes](CHANGELOG.md) and [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch).
+**New in 1.2:** filter to matching files, move the selection into a folder, restore a closed lister, right-drag joined groups and switch side panels. See the [complete changes](CHANGELOG.md) and [first-launch notes](docs/Manual.EN.md#requirements-and-first-launch).
 
 DrawerLand is a different take on macOS and Finder. I built it to make working with files faster and using a Mac more comfortable. You lose a few fancy windows and animations, but you gain speed and a desktop that's easier to work with. Day to day, that's often the better trade. It's a different way of working from what macOS has taught you. You might like it.
 
@@ -66,7 +66,7 @@ Three listers on the macOS desktop / Trzy listery na biurku macOS
 
 [Oficjalna strona Szuflandii: drawerland.app](https://drawerland.app/)
 
-**Nowości w 1.1.1:** ustaw DrawerLand po swojemu. Wypełnij ekran bez przechodzenia na osobne biurko albo ustaw dwa listery w mniejszym oknie. Układy pamiętają widok każdego listera. Motyw zmienisz z menu **Widok**, krycie tapety na żywo, a listę plików możesz rozciągnąć pod autoukrywany pasek aplikacji. Zobacz [pełną listę zmian](CHANGELOG.md) i [instrukcję pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
+**Nowości w 1.2:** filtr „Tylko pasujące”, nowy folder z zaznaczenia, przywracanie listerów, przesuwanie grup prawym przyciskiem i zamiana stron paneli. Zobacz [pełną listę zmian](CHANGELOG.md) i [instrukcję pierwszego uruchomienia](docs/Instrukcja.PL.md#wymagania-i-pierwsze-uruchomienie).
 
 DrawerLand to inne spojrzenie na macOS i jego Findera. Powstał po to, żeby szybciej pracować z plikami i wygodniej korzystać z Maca. Może i tracimy trochę efektownych okienek i animacji, ale zyskujemy szybkość i ergonomię. A to w codziennej pracy często ważniejsze. Filozofia tego pulpitu i menedżera plików jest inna niż ta, do której przyzwyczaił Cię macOS. Może Ci się spodoba.
 
